@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { createArena, createMaterials, fitSky, glow } from '../preview/look.js';
 import { createPower } from '../preview/power.js';
 import { settings } from '../preview/settings.js';
-import { createFight, energyMove, stepFight } from '../rules/fight.js';
+import { energyMove } from '../rules/fight.js';
+import { createMatch, isLastRound, stepMatch } from '../rules/match.js';
 import { ENERGY_MOVES, MOVES } from '../rules/moves.js';
 import { tuning } from '../rules/tuning.js';
 import { createActor } from './actor.js';
@@ -57,11 +58,33 @@ function showHealing({ by, healed }) {
   bar.classList.add('healed');
 }
 
-const ending = document.getElementById('ending');
-function showEnding() {
-  const show = Boolean(fight.over) && Math.max(...fight.fighters.map((f) => (f.action === 'down' ? f.frame : 0))) > 45; // let him fall first
-  if (show && ending.hidden) ending.querySelector('span').textContent = { 0: 'You win!', 1: 'Blue wins.' }[fight.over.winner] ?? 'Both fell: a draw.';
-  ending.hidden = !show;
+// The big words in the middle: [title, small line below], or null for nothing.
+function news() {
+  const { phase, frame, round, fight: { over } } = match;
+  if (phase === 'ready') return [isLastRound(match) ? 'Last round' : `Round ${round}`, ''];
+  if (phase === 'fight') return frame < 45 ? ['Fight!', ''] : null;
+  if (!over.timeUp && frame < 45) return null; // let him fall first
+  const title = over.timeUp ? 'Time is up!' : 'K.O.';
+  const why = over.timeUp ? 'You had to knock him out. ' : '';
+  if (phase === 'over') return [title, `${why}${match.winner === 0 ? 'You win the fight!' : 'Blue wins the fight.'} Press R to fight again.`];
+  return [title, why + ({ 0: 'You win this round!', 1: 'Blue wins this round.' }[over.winner] ?? 'Both fell: a point each.')];
+}
+const newsBox = document.getElementById('news'), newsTitle = newsBox.querySelector('b'), newsText = newsBox.querySelector('p');
+const timer = document.getElementById('timer');
+const HURRY = 30; // the timer turns red for this many last seconds
+const dots = [...document.querySelectorAll('.dots')].map((row) => {
+  row.replaceChildren(...Array.from({ length: tuning.roundsToWin }, () => document.createElement('i')));
+  return [...row.children];
+});
+const write = (element, text) => { if (element.textContent !== text) element.textContent = text; };
+function showRound() {
+  const words = news();
+  newsBox.hidden = !words;
+  if (words) { write(newsTitle, words[0]); write(newsText, words[1]); newsText.hidden = !words[1]; }
+  const seconds = Math.ceil(match.timeLeft / 60);
+  write(timer, `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`);
+  timer.classList.toggle('hurry', seconds <= HURRY);
+  dots.forEach((row, i) => row.forEach((dot, n) => dot.classList.toggle('won', n < match.wins[i])));
 }
 const practiceText = document.getElementById('practice');
 const showPractice = () => { practiceText.textContent = `Blue ${practice.mode}`; };
@@ -75,19 +98,21 @@ function showEnergy() {
     bars[i].bar.classList.toggle('ready', Boolean(ready));
     bars[i].bar.classList.toggle('full', ready === ENERGY_MOVES[0]);
     const text = ready && i === 0 ? `Press I: ${MOVES[ready].animation}` : 'Energy';
-    if (bars[i].text.textContent !== text) bars[i].text.textContent = text;
+    write(bars[i].text, text);
   });
 }
 
-let fight, before, view = null;
+let match, fight, before, view = null;
 const places = () => fight.fighters.map(({ x, y }) => ({ x, y }));
-function restart() {
-  fight = createFight();
+// Puts both fighters back at their starting places, for a new fight or a new round.
+function beginRound() {
+  fight = match.fight;
   before = places();
   view = null;
   for (const actor of actors) actor.forget();
   for (const { bar } of healthBars) bar.classList.remove('healed');
 }
+function restart() { match = createMatch(); beginRound(); }
 restart();
 addEventListener('keydown', (event) => {
   if (event.ctrlKey || event.metaKey || event.repeat) return;
@@ -133,10 +158,12 @@ let last = performance.now(), waiting = 0;
 renderer.setAnimationLoop((now) => {
   const delta = Math.min((now - last) / 1000, 0.1); // after a long pause, do not rush to catch up
   last = now;
-  waiting += delta;
+  if (startScreen.hidden) waiting += delta; // the fight waits while you are in another window
   while (waiting >= STEP) {
     before = places();
-    stepFight(fight, [keyboard.read(), practice.read(fight)]);
+    const mine = keyboard.read();
+    stepMatch(match, [mine, match.phase === 'fight' ? practice.read(fight) : undefined]);
+    if (match.fight !== fight) beginRound();
     for (const event of fight.events) { effects.hit(event); showHealing(event); }
     waiting -= STEP;
   }
@@ -148,7 +175,7 @@ renderer.setAnimationLoop((now) => {
   showFire(delta);
   showHealth();
   showEnergy();
-  showEnding();
+  showRound();
   // A fallen body lies behind the spot the fighter stood on, so point the camera at the body.
   aim(spots.map(({ x }, i) => ({ x: fight.fighters[i].action === 'down' ? x - fight.fighters[i].facing * 1.1 : x })), delta);
   for (const label of keyLabels) label.classList.toggle('on', Boolean(keyboard.held[label.dataset.input]));
@@ -156,4 +183,4 @@ renderer.setAnimationLoop((now) => {
 });
 
 // Lets tests look at the fight from the browser. Not used by the game.
-if (import.meta.env.DEV) window.shadowRise = { get fight() { return fight; }, tuning, renderer, scene };
+if (import.meta.env.DEV) window.shadowRise = { get fight() { return fight; }, get match() { return match; }, tuning, renderer, scene };

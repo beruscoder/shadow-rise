@@ -30,10 +30,16 @@
   .healed b { animation: rise 1.2s; color: #9dffb0; }
   @keyframes flash { 0%, 60% { box-shadow: 0 0 0 3px #5fe07a; } 100% { box-shadow: 0 0 0 3px #5fe07a00; } }
   @keyframes rise { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
-  #ending { position: fixed; left: 0; right: 0; top: 22vh; text-align: center; font-size: 22px; text-shadow: 0 2px 8px #000; }
-  #ending b { display: block; font-size: 96px; line-height: 1.1; color: #b3201a; text-shadow: 0 0 12px #fff8; }
-  #ending p { display: inline-block; margin: 0; padding: 4px 16px; border-radius: 8px; background: #0b0709cc; }
-  #ending[hidden] { display: none; }
+  #news { position: fixed; left: 0; right: 0; top: 22vh; text-align: center; font-size: 22px; }
+  #news b { display: block; font-size: min(96px, 15vw); line-height: 1.1; color: #b3201a; text-shadow: 0 0 12px #fff8; }
+  #news p { display: inline-block; margin: 0; padding: 4px 16px; border-radius: 8px; background: #0b0709cc; }
+  #news[hidden], #news p[hidden] { display: none; }
+  #timer { position: fixed; top: 8px; left: 0; right: 0; text-align: center; font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; text-shadow: 0 1px 4px #000; }
+  #timer.hurry { color: #ff6a5a; }
+  .dots { height: 14px; margin-bottom: 6px; }
+  .dots i { display: inline-block; width: 12px; height: 12px; margin-right: 6px; border-radius: 50%; border: 1px solid #fff9; background: #0b0709cc; }
+  .right .dots i { margin: 0 0 0 6px; }
+  .dots i.won { background: #ffd35a; border-color: #ffd35a; }
   #start { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; background: #0b0709b8; cursor: pointer; }
   #start b { font-size: 34px; }
   #start[hidden] { display: none; }
@@ -42,14 +48,17 @@
 <body>
 <div class="side left">
 <div class="health"><div class="track"><i></i></div><b></b></div>
+<div class="dots"></div>
 <div class="energy"><div class="track"><i></i></div><span>Energy</span></div>
 </div>
 <div class="side right">
 <div class="health"><div class="track"><i></i></div><b></b></div>
+<div class="dots"></div>
 <div class="energy"><div class="track"><i></i></div><span>Energy</span></div>
 <span id="practice"></span>
 </div>
-<div id="ending" hidden><b>K.O.</b><p><span></span> Press R to fight again.</p></div>
+<div id="timer"></div>
+<div id="news" hidden><b></b><p></p></div>
 <p id="keys"><span id="combos">Combos, if every hit lands: &nbsp; J J J &nbsp;·&nbsp; J J K &nbsp;·&nbsp; K J &nbsp;·&nbsp; K K K &nbsp;·&nbsp; hold S + J, then J</span><kbd data-input="left">A</kbd>&nbsp;<kbd data-input="right">D</kbd>&nbsp;hold&nbsp;to&nbsp;walk &nbsp; <kbd data-input="up">W</kbd>&nbsp;jump &nbsp; <kbd data-input="down">S</kbd>&nbsp;crouch &nbsp; <kbd data-input="punch">J</kbd>&nbsp;punch &nbsp; <kbd data-input="kick">K</kbd>&nbsp;kick &nbsp; <kbd data-input="special">I</kbd>&nbsp;energy&nbsp;move &nbsp; <kbd data-input="block">L</kbd>&nbsp;block &nbsp; <kbd>R</kbd>&nbsp;start&nbsp;again &nbsp; <kbd>O</kbd>&nbsp;change&nbsp;blue &nbsp; <kbd>B</kbd>&nbsp;show&nbsp;hit&nbsp;boxes</p>
 <div id="start" hidden><b>Click here to play</b>The game cannot hear your keys until you click it.</div>
 <script type="module" src="/src/game/main.js"></script>

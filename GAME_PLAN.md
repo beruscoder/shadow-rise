@@ -1,6 +1,6 @@
 # Shadow Rise: game plan
 
-**Current phase: 1, the prototype** (step 3 of 5: health bars, healing, blocking and the K.O.)
+**Current phase: 1, the prototype** (step 4 of 5: rounds and the timer)
 
 Numbers here are starting points. Change them after playing.
 
@@ -46,6 +46,8 @@ Players and AI build moves from the same blocks. A normal attack has **10 points
 "Energy" here means a bar that fills during a fight. It never limits how often someone can play. It fills by the damage you do, plus half the damage you take; a miss gives nothing. Until created moves arrive, half a bar gives the question mark kick and a full bar gives the spinning hook kick with fire.
 
 **Health:** 200. A power hit (energy move) that lands gives health back: 15 for the question mark kick, 30 for the spinning hook kick, never above full. A blocked hit does a fifth of its damage and heals nothing. At zero health the fighter falls: K.O.
+
+**Rounds:** the first to win two rounds wins the fight. Each round lasts at most 5 minutes, and the player must win by knockout: if time runs out, the player loses the round. Health is full again each round; energy is kept. If both fall together, both get a point, and level at two each means one last round.
 
 **Saved to win from enemies:** crescent kick and hook kick.
 

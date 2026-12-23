@@ -23,6 +23,12 @@ export const tuning = {
   standTall: 1.75,     // height of the body that can be hit when standing
   crouchTall: 1.35,    // and when crouching: high punches pass over
 
+  // Rounds
+  roundSeconds: 300,   // time for each round (300 = 5 minutes). If it runs out, the player loses the round
+  roundsToWin: 2,      // rounds you must win to win the whole fight
+  readyTime: 90,       // frames that "Round 1" is shown before anyone can move
+  roundEndTime: 210,   // frames between the end of a round and the next one
+
   // Health and blocking
   health: 200,         // health at the start of a fight (higher = longer fights)
   blockedDamage: 0.2,  // how much of the damage still gets through a block (0 = none, 1 = all)

@@ -24,6 +24,7 @@ const newFighter = (x, facing) => ({
 export function createFight() {
   // events: what happened in the last frame, for drawing and sound.
   // over: null while fighting, then { winner }: 0 or 1, or null if both fell at the same moment.
+  // (match.js also ends a fight when time runs out.)
   return { frame: 0, events: [], over: null, fighters: [newFighter(-tuning.startApart / 2, 1), newFighter(tuning.startApart / 2, -1)] };
 }
 
@@ -190,13 +191,13 @@ export function stepFight(fight, inputs) {
     fighter.frame++;
     if (FREE.includes(fighter.action) && enemy.x !== fighter.x) fighter.facing = Math.sign(enemy.x - fighter.x);
     // After a knockout nobody can act, so the winner just finishes the move and stands.
-    if (fighter.action !== 'down') control(fighter, fight.over ? NO_INPUT : inputs[i] ?? NO_INPUT);
+    if (fighter.action !== 'down') control(fighter, fight.over ? NO_INPUT : { ...NO_INPUT, ...inputs[i] }); // a missing button counts as not pressed
     else fighter.vx = towards(fighter.vx, 0, tuning.hurtGrip * STEP);
   });
   for (const fighter of fight.fighters) { move(fighter); keepInside(fighter); }
   if (!fight.over) separate(a, b);
   // Find both hits before applying them, so two fighters can hit each other at the same moment.
-  const hits = [findHit(a, b), findHit(b, a)];
+  const hits = fight.over ? [null, null] : [findHit(a, b), findHit(b, a)];
   if (hits[0]) takeHit(a, b, hits[0]);
   if (hits[1]) takeHit(b, a, hits[1]);
   // Both lose their health before anyone gets some back, so it does not matter who is fighter 0.
