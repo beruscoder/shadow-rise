@@ -22,6 +22,8 @@ import { createActor, fallOf } from './actor.js';
 import { createEffects } from './effects.js';
 import { createKeyboard } from './keyboard.js';
 import { createOpponent } from './practice.js';
+import { createEar } from './hear.js';
+import { createSounds } from './sounds.js';
 
 const STEP = 1 / 60;
 const OPPONENTS = [viking, samurai, archer, mirror, jaguar, spartan]; // the N key goes to the next one
@@ -37,12 +39,15 @@ const arena = createFortress(scene, await loadReal(renderer));
 const camera = new THREE.PerspectiveCamera(28, 1, 0.5, 400);
 
 const keyboard = createKeyboard();
+const sounds = createSounds();
+const ear = createEar(); // decides which sound belongs to what happens in the fight, see hear.js
 const practice = createOpponent(OPPONENTS[opponent].style); // presses the buttons for the opponent
 // Each fighter has their own glow, so the fire lights up only the one who uses it.
 const glows = [0, 1].map(() => ({ ...glow, power: { value: 0 }, colour: { value: new THREE.Color() } }));
 function makeActor(look, i) {
   const actor = createActor(createMaterials(undefined, glows[i]), look);
   actor.spirit = look.spirit ? createEnding(look.spirit, look.power.colour) : null; // the giant animal, ice, arrows... that ends his knockouts
+  actor.weapon = look.weapon.style; actor.ending = look.spirit; // for the sounds
   return actor;
 }
 const addActor = (actor) => scene.add(actor.root, ...(actor.spirit ? [actor.spirit.root] : []));
@@ -67,7 +72,7 @@ function showSpirits(spots, mix) {
     const fighter = fight.fighters[i], { aimX, aimZ, facing } = fighter;
     const calling = fighter.action === 'scene' && MOVES[fighter.move].scene.hits.some((hit) => hit.spirit);
     spirit.update(calling ? fighter.frame + mix + (MOVES[fighter.move].scene.ahead ?? 0) : null, { x: spots[i].x, z: spots[i].z, aimX, aimZ }, facing,
-      (x, z, strong) => { effects.dust(x, z, strong); jolt(strong); }, (x, y, z) => effects.ember(x, y, z, power.colour));
+      (x, z, strong) => { effects.dust(x, z, strong); jolt(strong); sounds.play({ name: 'stomp', loud: Math.min(0.5 + strong * 0.4, 1.2), side: sideOf(x, z) }); }, (x, y, z) => effects.ember(x, y, z, power.colour));
     if (spirit.showing) seen = { spirit, user: i, facing };
   });
   return seen;
@@ -146,6 +151,9 @@ function showRound() {
   timer.classList.toggle('hurry', seconds <= HURRY);
   dots.forEach((row, i) => row.forEach((dot, n) => dot.classList.toggle('won', n < match.wins[i])));
 }
+const soundText = document.getElementById('sound');
+const showSound = () => { soundText.textContent = sounds.on ? 'sound on' : 'sound off'; };
+showSound();
 const practiceText = document.getElementById('practice');
 const showPractice = () => { practiceText.textContent = `${enemy} ${practice.mode}`; };
 showPractice();
@@ -247,11 +255,17 @@ function showThuds() {
       const { x, z } = actors[fight.fighters.indexOf(fighter)].root.position; // where he is drawn, which near the edge is a little further in
       effects.dust(x - fighter.aimX * behind, z - fighter.aimZ * behind, power);
       jolt(power * KO.shake);
+      sounds.play({ name: 'fall', loud: 0.4 + power * 0.6, side: sideOf(x, z) });
     }
   }
 }
 
 let match, fight, before, turnBefore = 0, view = null;
+// Where something is in the picture, from -1 (left) to 1 (right), so you hear it from that side.
+function sideOf(x, z) {
+  const [a, b] = fight.fighters;
+  return ((x - (a.x + b.x) / 2) * Math.cos(fight.turn) - (z - (a.z + b.z) / 2) * Math.sin(fight.turn)) / 4;
+}
 const places = () => fight.fighters.map(({ x, y, z }) => ({ x, y, z }));
 // Puts both fighters back at their starting places, for a new fight or a new round.
 function beginRound() {
@@ -288,6 +302,7 @@ async function nextOpponent() {
 addEventListener('keydown', (event) => {
   if (event.ctrlKey || event.metaKey || event.repeat) return;
   if (event.code === 'KeyG') changeLook(); // realistic or old background
+  if (event.code === 'KeyM') { sounds.toggle(); showSound(); }
   if (event.code === 'KeyR') restart();
   if (event.code === 'KeyN') nextOpponent();
   if (event.code === 'KeyO') { practice.change(); showPractice(); }
@@ -396,6 +411,7 @@ renderer.setAnimationLoop((now) => {
   const delta = Math.min((now - last) / 1000, 0.1); // after a long pause, do not rush to catch up
   last = now;
   const playing = startScreen.hidden && !changing;
+  sounds.pause(!startScreen.hidden); // quiet while you are in another window
   if (koTime !== null && playing) koTime += delta;
   if (playing) stopped = Math.max(stopped - delta, 0);
   const passed = playing ? delta * pace() : delta; // time in the fight, which is slower at a knockout
@@ -405,6 +421,7 @@ renderer.setAnimationLoop((now) => {
     const mine = keyboard.read();
     stepMatch(match, [mine, match.phase === 'fight' ? practice.read(fight) : undefined]);
     if (match.fight !== fight) beginRound();
+    for (const sound of ear.hear(match, actors)) sounds.play({ ...sound, side: sound.x === undefined ? 0 : sideOf(sound.x, sound.z) });
     for (const event of fight.events) {
       const last = fight.over && !event.blocked;
       effects.hit(event, last ? 1.8 : 1);
@@ -465,4 +482,4 @@ renderer.setAnimationLoop((now) => {
 });
 
 // Lets tests look at the fight from the browser. Not used by the game.
-if (import.meta.env.DEV) window.shadowRise = { get fight() { return fight; }, get match() { return match; }, tuning, renderer, scene };
+if (import.meta.env.DEV) window.shadowRise = { sounds, get fight() { return fight; }, get match() { return match; }, tuning, renderer, scene };

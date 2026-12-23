@@ -104,7 +104,7 @@ Each stage: 3 normal fighters, a bodyguard, the villain, then copy a move and cr
   3. Health bars, healing, blocking and the K.O.
   4. Rounds and a timer
   5. A simple computer enemy
-- [ ] **2. Good feel:** hit pauses, knockback, hit reactions, sound, slow-motion final hit
+- [ ] **2. Good feel:** hit pauses, knockback, hit reactions, sound (built, all made with code), slow-motion final hit
 - [ ] **3. Stage 1:** three fighters, a bodyguard and the Gatekeeper, with simple coded enemies
 - [ ] **4. Special systems:** move creator, birth moves, copying, supers and finishers
 - [ ] **5. AI:** trained fighter brain, then villain talk and move creation
