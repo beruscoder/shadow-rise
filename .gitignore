@@ -4,3 +4,9 @@ dist/
 .env.*
 *.log
 .DS_Store
+
+# Downloaded AI model (get it again with: npm run get-model)
+public/models/
+# Personal videos stay on this computer
+assets/videos/*
+!assets/videos/.gitkeep

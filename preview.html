@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shadow Rise: animation preview</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; overflow: hidden; background: #1a0d12; color: #fff; font: 15px/1.3 system-ui, sans-serif; }
+  canvas { position: fixed; inset: 0; display: block; cursor: grab; }
+  canvas:active { cursor: grabbing; }
+  #info { pointer-events: none; position: fixed; top: 16px; left: 20px; right: 20px; text-shadow: 0 1px 4px #0009; }
+  #info h1 { margin: 0; font-size: 20px; }
+  #info p { margin: 4px 0 0; }
+  #panel { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 14px 12px; background: #0b0709; display: grid; gap: 8px; justify-items: center; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px 8px; justify-content: center; align-items: center; }
+  #caption { font-size: 26px; font-weight: 700; }
+  [hidden] { display: none !important; }
+  #moves { max-height: 26vh; overflow-y: auto; }
+  button, select { font: inherit; color: #fff; background: #35232a; border: 1px solid #6d4d57; border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+  button:hover { background: #4a313a; }
+  button[aria-pressed=true] { background: #f2a65a; border-color: #f2a65a; color: #1a0d12; }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  label { display: flex; gap: 8px; align-items: center; }
+  #frame { min-width: 9.5em; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<div id="info"><h1>Animation preview</h1><p id="status" role="status">Loading…</p><p id="caption"></p></div>
+<div id="panel">
+  <div class="row" id="moves"></div>
+  <div class="row" id="punches" hidden><button id="allPunches">▶ Show all punches</button></div>
+  <div class="row" id="kicks" hidden><button id="allKicks">▶ Show all kicks</button></div>
+  <div class="row">
+    <button id="power" aria-pressed="false" title="P key">Power</button>
+    <label>Type <select id="powerType"></select></label>
+    <button id="angleView">3D view</button>
+    <button id="sideView">Side view</button>
+    <label><input id="flat" type="checkbox"> Flat shadow look</label>
+  </div>
+  <div class="row">
+    <button id="back" title="One frame back (comma key)">◀ Frame</button>
+    <button id="pause" title="Space key">Pause</button>
+    <button id="next" title="One frame forward (full stop key)">Frame ▶</button>
+    <span id="frame"></span>
+    <label>Speed <input id="speed" type="range" min="0.1" max="1.5" step="0.05" value="1"> <span id="speedText">1.00x</span></label>
+    <label><input id="inPlace" type="checkbox"> Stay in place</label>
+    <button id="flip">Turn around</button>
+  </div>
+</div>
+<script type="module" src="/src/preview/main.js"></script>
+</body>
+</html>

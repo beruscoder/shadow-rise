@@ -1,0 +1,19 @@
+{
+  "name": "shadow-rise",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "animations": "vite --open /preview.html",
+    "video": "vite --open /video-move.html",
+    "get-model": "mkdir -p public/models && curl -fL -o public/models/pose_landmarker_full.task https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task",
+    "test": "node --test \"src/**/*.test.js\""
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "^1.5.0",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.5"
+  }
+}
