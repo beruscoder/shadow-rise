@@ -87,9 +87,9 @@ export const tuning = {
 // A chance goes from 0 (never) to 1 (always).
 export const levels = {
   //                easy: slow and forgiving   normal: a fair fight   hard: punishes mistakes
-  easy:   { reaction: 30, defend: 0.3,  wrong: 0.35, guess: 0.06, punish: 0.2, combo: 0.35, rest: 75, special: 0.25 },
-  normal: { reaction: 20, defend: 0.55, wrong: 0.2,  guess: 0.15, punish: 0.4, combo: 0.5,  rest: 56, special: 0.4 },
-  hard:   { reaction: 12, defend: 0.85, wrong: 0.07, guess: 0.35, punish: 0.85, combo: 0.9, rest: 22, special: 0.8 },
+  easy:   { reaction: 30, defend: 0.3,  wrong: 0.35, guess: 0.06, punish: 0.2, combo: 0.35, rest: 75, special: 0.25, lively: 0.3 },
+  normal: { reaction: 20, defend: 0.55, wrong: 0.2,  guess: 0.15, punish: 0.4, combo: 0.5,  rest: 56, special: 0.4, lively: 1 },
+  hard:   { reaction: 12, defend: 0.85, wrong: 0.07, guess: 0.35, punish: 0.85, combo: 0.9, rest: 22, special: 0.8, lively: 1 },
   // reaction: frames before it notices what you do (20 = a third of a second, like a person). Lower = harder
   // defend:   chance that it defends against an attack it has noticed
   // wrong:    chance that it then blocks at the wrong height
@@ -98,16 +98,57 @@ export const levels = {
   // combo:    chance that it goes on with a combo after a hit
   // rest:     frames it waits between two attacks, about. Higher = easier
   // special:  chance that it takes a good moment for the energy move
+  // lively:   how much it circles, steps back and rolls between attacks (1 = as much as it likes). Lower = easier to hit
 };
 
 // How each opponent likes to fight. The numbers in walk, defence and attacks are shares: twice as high = twice as often.
 export const brains = {
   viking: { // slow and heavy: walks straight at you and swings hard
-    walk: { forward: 6, around: 2, back: 0.6, wait: 1.5 },  // what he does between attacks
+    walk: { forward: 6, around: 2, back: 0.6, wait: 1.5 },  // what he does between attacks (roll is possible too)
     pace: 1.15,          // how long he waits between attacks (1 = as long as the level says, higher = longer)
+    keep: 1.15,          // the distance he likes to keep between attacks, in metres (a kick reaches about 1.3)
+    // How much more or less than the level says (1 = the same, 2 = twice as often):
+    defend: 1,           // defending against an attack he notices
+    guard: 1,            // holding up a block just in case
+    punish: 1,           // hitting back when you miss
     defence: { block: 6, back: 1.5, roll: 0.5 },            // how he answers an attack
     attacks: { punch: 3, kick: 3, lowPunch: 2, lowKick: 1.5 }, // lowPunch and lowKick are done crouching
     boostBelow: 0.6,     // uses the booster when his health is below this part of the full bar
     saves: 0.35,         // chance that he saves a half-full energy bar for the full energy move
+  },
+  samurai: { // patient: waits for your mistake, then hits
+    walk: { forward: 3, around: 3, back: 1.5, wait: 4 },
+    pace: 1.5, keep: 1.4, defend: 1.2, guard: 0.8, punish: 2,
+    defence: { block: 5, back: 4, roll: 0.5 },
+    attacks: { punch: 3, kick: 3, lowPunch: 1.5, lowKick: 1.5 },
+    boostBelow: 0.4, saves: 0.6,
+  },
+  archer: { // keeps away from you and kicks from as far as possible
+    walk: { forward: 2, around: 3, back: 8, wait: 0.5, roll: 1.2 },
+    pace: 1.3, keep: 2.3, defend: 1.1, guard: 0.6, punish: 1,
+    defence: { block: 2, back: 5, roll: 1.5 },
+    attacks: { punch: 0.7, kick: 5, lowPunch: 0.2, lowKick: 3.5 },
+    boostBelow: 0.5, saves: 0.3,
+  },
+  mirror: { // fast: circles and rolls around you, with quick punches
+    walk: { forward: 4, around: 7, back: 1, wait: 0.3, roll: 2.2 },
+    pace: 1.1, keep: 1.3, defend: 1.1, guard: 0.4, punish: 1.1,
+    defence: { block: 1.5, back: 1, roll: 6 },
+    attacks: { punch: 5, kick: 2, lowPunch: 1.5, lowKick: 1.5 },
+    boostBelow: 0.7, saves: 0.3,
+  },
+  jaguar: { // wild: attacks all the time, often low, and hardly ever waits behind a block
+    walk: { forward: 8, around: 2.5, back: 0.3, wait: 0.2 },
+    pace: 0.6, keep: 0.95, defend: 0.95, guard: 0.3, punish: 1.1,
+    defence: { block: 2, back: 0.5, roll: 2 },
+    attacks: { punch: 2.5, kick: 2, lowPunch: 3, lowKick: 4 },
+    boostBelow: 0.8, saves: 0.1,
+  },
+  spartan: { // a wall: stands behind a block, then hits back
+    walk: { forward: 5, around: 1, back: 0.5, wait: 3 },
+    pace: 1.1, keep: 1.15, defend: 1.25, guard: 2.5, punish: 1.5,
+    defence: { block: 10, back: 0.3, roll: 0.2 },
+    attacks: { punch: 4, kick: 3, lowPunch: 1.5, lowKick: 1 },
+    boostBelow: 0.4, saves: 0.5,
   },
 };

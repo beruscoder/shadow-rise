@@ -21,7 +21,7 @@ export function createLuck(seed) {
   };
 }
 
-// level: easy, normal or hard. style: whose way of fighting it uses (those without their own yet borrow the Viking's).
+// level: easy, normal or hard. style: whose way of fighting it uses (one without its own in tuning.js borrows the Viking's).
 export function createBrain({ level = 'normal', style = 'viking', seed = 1 } = {}) {
   const skill = levels[level], self = brains[style] ?? brains.viking, luck = createLuck(seed);
   const chance = (part) => luck() < part;
@@ -72,7 +72,7 @@ export function createBrain({ level = 'normal', style = 'viking', seed = 1 } = {
     followed = null;
     seenBlock = Math.max(0, Math.min(seenBlock + (['block', 'guard'].includes(old.action) && !old.low ? 1 : -1), 90));
     if (!FREE.includes(mine.action)) { // hurt, landing, rolling...
-      if (mine.action === 'hurt' && plan.left <= 0 && chance(skill.guess * 0.2)) hold(20, 'block'); // covers up for when he can move again
+      if (mine.action === 'hurt' && plan.left <= 0 && chance(skill.guess * self.guard * 0.2)) hold(20, 'block'); // covers up for when he can move again
       return press(plan.buttons.filter((button) => button === 'block'));
     }
     if (enemy.action === 'caught' || enemy.action === 'down') return input;
@@ -90,7 +90,7 @@ export function createBrain({ level = 'normal', style = 'viking', seed = 1 } = {
       const danger = far < reach + tuning.bodyHalf + (step * start) / 60 + 0.35;
       if (coming > 0 && danger) {
         answered = old.number;
-        if (chance(skill.defend)) {
+        if (chance(skill.defend * self.defend)) {
           const way = pick(self.defence), time = coming + 3;
           if (way === 'roll' && !mine.rollRest) { hold(2, 'dodge', cornered || chance(0.6) ? aside() : back); return press(plan.buttons); }
           if (way === 'back' && !cornered && far > reach) hold(time, back);
@@ -104,7 +104,7 @@ export function createBrain({ level = 'normal', style = 'viking', seed = 1 } = {
         if (landed || open < 8) answered = old.number;
         else if (choices.length) {
           answered = old.number;
-          if (chance(skill.punish)) {
+          if (chance(skill.punish * self.punish)) {
             if (power && MOVES[power].start - MOVES[power].intro < open && chance(skill.special)) { rest = restTime(); return press(['special']); }
             return hit(choices[0]);
           }
@@ -132,8 +132,15 @@ export function createBrain({ level = 'normal', style = 'viking', seed = 1 } = {
       return press(plan.buttons);
     }
     // Between two attacks: walk about, or stand near you with a block up.
-    if (far < 1.7 && chance(skill.guess)) { hold(14 + Math.round(luck() * 18), 'block', chance(0.2) && 'crouch'); return press(plan.buttons); }
-    const step = pick({ ...self.walk, forward: far > 1.15 ? self.walk.forward * Math.min(far, 3) : 0, back: cornered ? 0 : self.walk.back * (far < 1.1 ? 3 : 1) });
+    if (far < 1.7 && chance(skill.guess * self.guard)) { hold(14 + Math.round(luck() * 18), 'block', chance(0.2) && 'crouch'); return press(plan.buttons); }
+    const { forward: closer, around, back: away, wait, roll = 0 } = self.walk, { lively } = skill;
+    const shares = { forward: far > self.keep ? closer * Math.min(far, 3) : 0, around, back: cornered ? 0 : away * (far < self.keep - 0.05 ? 3 : 1), wait, roll };
+    for (const name of ['around', 'back', 'roll']) { shares.wait += shares[name] * (1 - lively); shares[name] *= lively; } // less lively: stands still instead
+    const step = pick(shares);
+    if (step === 'roll') { // away from you if he likes to be far, or else around you
+      if (!mine.rollRest) hold(2, 'dodge', far < self.keep - 0.5 && !cornered ? back : aside());
+      return press(plan.buttons);
+    }
     hold(10 + Math.round(luck() * 16), { forward, back, around: aside(), wait: null }[step]);
     return press(plan.buttons);
   }

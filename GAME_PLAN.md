@@ -1,6 +1,6 @@
 # Shadow Rise: game plan
 
-**Current phase: 1, the prototype** (step 5 of 5: a simple computer enemy. The Viking's brain is built, with easy, normal and hard; the other five borrow it for now)
+**Current phase: 1, the prototype** (step 5 of 5: a simple computer enemy. all six opponents have their own way of fighting, with easy, normal and hard)
 
 Numbers here are starting points. Change them after playing.
 
