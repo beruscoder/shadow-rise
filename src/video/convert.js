@@ -75,6 +75,7 @@ function findPunch(times, body, clear, side) {
       const out = flat(arm[end]).length() - flat(arm[start]).length();
       // A hand that falls while it moves out is dropping, not punching.
       const travel = (Math.max(0, out - Math.max(0, -rise)) + Math.max(0, rise) * 0.7) / size;
+      if (sure(start, end) < 0.5) break; // mostly a guess: too weak to call a punch
       const score = travel * away * sure(start, end);
       // The small extra makes it pick the quickest part of the movement, not the wait around it.
       const rank = score - 0.03 * (times[end] - times[start]);

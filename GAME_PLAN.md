@@ -1,6 +1,6 @@
 # Shadow Rise: game plan
 
-**Current phase: 1, the prototype** (step 1 of 5: movement)
+**Current phase: 1, the prototype** (step 2 of 5: punches and kicks that hit)
 
 Numbers here are starting points. Change them after playing.
 

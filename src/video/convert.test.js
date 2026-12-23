@@ -129,7 +129,7 @@ for (const kind of Object.keys(PUNCHES)) {
 }
 
 test('a shaky hidden hand on its own is not a punch', () => {
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < 300; i++) {
     const frames = makePunch('straight', 'right', { hideOther: true }).slice(0, 7);
     assert.match(videoToMove(frames).label, /no clear/);
   }

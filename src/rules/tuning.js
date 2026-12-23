@@ -14,6 +14,15 @@ export const tuning = {
   jumpStart: 4,        // frames of bending the knees before leaving the ground
   landing: 5,          // frames of soft landing before you can move again
 
+  // Hitting
+  rememberPress: 12,   // a button pressed this many frames too early still counts
+  chainWait: 2,        // frames after a hit could land before the next move of a chain may start
+  hurtGrip: 11,        // how quickly a pushed-back fighter stops sliding (lower = slides further)
+  airHitUp: 2.6,       // upward speed given to a fighter who is hit in the air
+  bodyHalf: 0.22,      // half the width of the body that can be hit
+  standTall: 1.75,     // height of the body that can be hit when standing
+  crouchTall: 1.35,    // and when crouching: high punches pass over
+
   // Space
   arenaHalf: 3.8,      // distance from the middle of the arena to each edge
   startApart: 2.4,     // distance between the fighters at the start

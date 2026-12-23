@@ -60,6 +60,25 @@ const MOVEMENT = {
     [0.65, pose({ spine: -16, armF: 58, armB: 30, thighF: 66, shinF: -78, footF: -18, thighB: 14, shinB: -76, footB: -44 })],
     [1, pose({ spine: -10, thighF: 32, shinF: -34, footF: -6, thighB: -14, shinB: -24, footB: -22 })],
   ] },
+  // Being hit: 0 = the moment of the hit, 1 = recovered.
+  hurtHead: { loop: false, keys: [
+    [0, GUARD],
+    [0.16, pose({ x: -0.05, spine: 14, head: 34, twist: 48, armF: 30, foreF: 62, armB: 4, foreB: 84, thighF: 34, shinF: -22, thighB: -14, shinB: -34, footB: -14 })],
+    [0.45, pose({ x: -0.05, spine: 9, head: 22, twist: 42, armF: 34, foreF: 70, armB: 8, foreB: 92, thighF: 34, shinF: -26, thighB: -15, shinB: -32, footB: -14 })],
+    [1, GUARD],
+  ] },
+  hurtBody: { loop: false, keys: [
+    [0, GUARD],
+    [0.18, pose({ x: -0.1, spine: -44, head: -14, twist: 10, armF: 44, foreF: 74, armB: 40, foreB: 82, thighF: 48, shinF: -50, thighB: 2, shinB: -52, footB: -22 })],
+    [0.5, pose({ x: -0.08, spine: -38, head: -8, twist: 14, armF: 46, foreF: 78, armB: 38, foreB: 90, thighF: 45, shinF: -48, thighB: -2, shinB: -46, footB: -20 })],
+    [1, GUARD],
+  ] },
+  hurtLeg: { loop: false, keys: [
+    [0, GUARD],
+    [0.2, pose({ spine: -24, head: 4, twist: 8, armF: 34, foreF: 70, armB: 18, foreB: 96, thighF: 54, shinF: -88, footF: -14, thighB: 2, shinB: -62, footB: -24 })],
+    [0.5, pose({ spine: -20, head: 6, twist: 14, armF: 40, foreF: 78, armB: 20, foreB: 106, thighF: 46, shinF: -68, footF: -8, thighB: -4, shinB: -50, footB: -20 })],
+    [1, GUARD],
+  ] },
 };
 
 const PARENT = {

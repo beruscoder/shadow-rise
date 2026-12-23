@@ -1,27 +1,31 @@
 // Draws one fighter: picks the body shape that fits what the rules say the fighter is doing.
 import * as THREE from 'three';
 import { createStandin } from '../preview/standin.js';
+import { MOVES } from '../rules/moves.js';
 import { tuning } from '../rules/tuning.js';
 
 const BLEND = 0.09;     // seconds to melt from one body shape into the next
+const QUICK = 0.035;    // the same, for attacks and hits, which must look sharp
+const HURT = { head: 'hurtHead', body: 'hurtBody', leg: 'hurtLeg' };
+const SHAPES = ['idle', 'walk', 'crouch', 'jump', ...Object.values(HURT), ...Object.values(MOVES).map((m) => m.animation)];
 const TURN = 0.14;      // seconds to turn around
 const STRIDE = 1.64;    // metres covered by one full walk cycle, so the feet do not slide
 
 export function createActor(materials) {
   const { root, moves } = createStandin(materials);
   const mixer = new THREE.AnimationMixer(root);
-  const actions = Object.fromEntries(['idle', 'walk', 'crouch', 'jump'].map((name) => {
+  const actions = Object.fromEntries(SHAPES.map((name) => {
     const action = mixer.clipAction(moves.find((m) => m.name === name).clip).play();
     action.setEffectiveWeight(name === 'idle' ? 1 : 0);
     action.paused = true; // the game sets the time itself
     return [name, action];
   }));
   const length = (name) => actions[name].getClip().duration;
-  const weights = { idle: 1, walk: 0, crouch: 0, jump: 0 };
+  const weights = Object.fromEntries(SHAPES.map((name) => [name, name === 'idle' ? 1 : 0]));
   let lastX = null, stride = 0, clock = 0, crouch = 0, angle = null;
 
-  // x and y are the smooth position between two frames of the rules.
-  function draw(fighter, x, y, delta) {
+  // x and y are the smooth position between two frames of the rules; mix is how far between them (0 to 1).
+  function draw(fighter, x, y, delta, mix) {
     const moved = lastX === null ? 0 : x - lastX;
     lastX = x;
     root.position.set(x, y, 0);
@@ -33,6 +37,16 @@ export function createActor(materials) {
     const speed = delta > 0 ? Math.abs(moved) / delta : 0;
     let shape = { air: 'jump', crouch: 'crouch', jumpStart: 'crouch', landing: 'crouch' }[fighter.action] ?? 'idle';
     if (grounded && speed > 0.25) shape = 'walk'; // also when being pushed
+    if (fighter.action === 'attack') {
+      shape = MOVES[fighter.move].animation;
+      actions[shape].time = Math.min((fighter.frame - 1 + mix) / 60, length(shape));
+    }
+    if (fighter.action === 'hurt') {
+      const { part, stun } = MOVES[fighter.hurt];
+      shape = HURT[part];
+      actions[shape].time = Math.min((fighter.frame + mix) / stun, 1) * length(shape);
+    }
+    const blend = ['attack', 'hurt'].includes(fighter.action) ? QUICK : BLEND;
 
     clock += delta;
     actions.idle.time = clock % length('idle');
@@ -49,7 +63,7 @@ export function createActor(materials) {
 
     let total = 0;
     for (const name in weights) {
-      weights[name] = THREE.MathUtils.clamp(weights[name] + (name === shape ? delta : -delta) / BLEND, 0, 1);
+      weights[name] = THREE.MathUtils.clamp(weights[name] + (name === shape ? delta : -delta) / blend, 0, 1);
       total += weights[name];
     }
     for (const name in weights) actions[name].setEffectiveWeight(weights[name] / (total || 1));

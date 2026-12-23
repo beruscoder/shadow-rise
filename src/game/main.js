@@ -4,6 +4,7 @@ import { createArena, createMaterials, fitSky } from '../preview/look.js';
 import { createFight, stepFight } from '../rules/fight.js';
 import { tuning } from '../rules/tuning.js';
 import { createActor } from './actor.js';
+import { createEffects } from './effects.js';
 import { createKeyboard } from './keyboard.js';
 
 const STEP = 1 / 60;
@@ -22,6 +23,7 @@ const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 60);
 const keyboard = createKeyboard();
 const actors = [createActor(createMaterials()), createActor(createMaterials(ENEMY_CLOTH))];
 scene.add(...actors.map((a) => a.root));
+const effects = createEffects(scene);
 
 let fight, before, view = null;
 const places = () => fight.fighters.map(({ x, y }) => ({ x, y }));
@@ -32,7 +34,11 @@ function restart() {
   for (const actor of actors) actor.forget();
 }
 restart();
-addEventListener('keydown', (event) => { if (event.code === 'KeyR' && !event.ctrlKey && !event.metaKey) restart(); });
+addEventListener('keydown', (event) => {
+  if (event.ctrlKey || event.metaKey || event.repeat) return;
+  if (event.code === 'KeyR') restart();
+  if (event.code === 'KeyB') effects.toggleBoxes();
+});
 
 // Keeps both fighters in the picture: slides sideways with them and backs away when they part.
 function aim(spots, delta) {
@@ -74,12 +80,14 @@ renderer.setAnimationLoop((now) => {
   while (waiting >= STEP) {
     before = places();
     stepFight(fight, [keyboard.read()]); // the second fighter has no controls yet
+    for (const event of fight.events) effects.hit(event);
     waiting -= STEP;
   }
   // The screen may refresh between two frames of the rules, so draw the point in between.
   const mix = waiting / STEP;
   const spots = fight.fighters.map((f, i) => ({ x: THREE.MathUtils.lerp(before[i].x, f.x, mix), y: THREE.MathUtils.lerp(before[i].y, f.y, mix) }));
-  actors.forEach((actor, i) => actor.draw(fight.fighters[i], spots[i].x, spots[i].y, delta));
+  actors.forEach((actor, i) => actor.draw(fight.fighters[i], spots[i].x, spots[i].y, delta, mix));
+  effects.update(fight, delta);
   aim(spots, delta);
   for (const label of keyLabels) label.classList.toggle('on', Boolean(keyboard.held[label.dataset.input]));
   renderer.render(scene, camera);
