@@ -8,7 +8,8 @@ import { MOVES } from '../rules/moves.js';
 const plain = new THREE.MeshBasicMaterial();
 const { root, moves, joints } = createStandin({ body: plain, cloth: plain });
 const joint = Object.fromEntries(joints.map((j) => [j.name, j]));
-const LIMB = { jab: 'foreF', cross: 'foreB', hook: 'foreF', uppercut: 'foreB', frontKick: 'footB', roundhouse: 'footB', lowKick: 'footB' };
+const LIMB = { jab: 'foreF', cross: 'foreB', hook: 'foreF', uppercut: 'foreB', frontKick: 'footB', roundhouse: 'footB', lowKick: 'footB',
+  sideKick: 'footB', backHook: 'foreB', reverseRoundhouse: 'footF', frontUppercut: 'foreF', questionKick: 'footB', spinningHook: 'footB' };
 
 for (const [name, move] of Object.entries(MOVES)) {
   test(`${name} hits where the ${LIMB[name].startsWith('fore') ? 'fist' : 'foot'} is`, () => {

@@ -9,7 +9,7 @@ export const glow = {
   flat: { value: 0 },    // 1 = flat shadow look
 };
 
-function fighterMaterial(colour) {
+function fighterMaterial(colour, glow) {
   const material = new THREE.MeshStandardMaterial({ color: colour, roughness: 0.62, metalness: 0.05 });
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
@@ -28,9 +28,10 @@ function fighterMaterial(colour) {
   return material;
 }
 
-export const createMaterials = (cloth = settings.clothColour) => ({
-  body: fighterMaterial(settings.bodyColour),
-  cloth: fighterMaterial(cloth),
+// own: pass a separate glow to let one fighter light up without the other.
+export const createMaterials = (cloth = settings.clothColour, own = glow) => ({
+  body: fighterMaterial(settings.bodyColour, own),
+  cloth: fighterMaterial(cloth, own),
 });
 
 // size 1 fits one fighter; the game uses a bigger arena.

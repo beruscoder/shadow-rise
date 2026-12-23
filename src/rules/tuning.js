@@ -23,6 +23,11 @@ export const tuning = {
   standTall: 1.75,     // height of the body that can be hit when standing
   crouchTall: 1.35,    // and when crouching: high punches pass over
 
+  // Energy
+  energyFull: 100,     // a full bar. What each energy move costs is in moves.js
+  energyPerDamage: 1,  // energy gained for each point of damage you do
+  energyWhenHurt: 0.5, // energy gained for each point of damage you take
+
   // Space
   arenaHalf: 3.8,      // distance from the middle of the arena to each edge
   startApart: 2.4,     // distance between the fighters at the start

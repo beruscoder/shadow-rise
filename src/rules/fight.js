@@ -1,10 +1,11 @@
 // The fight rules. No drawing, page, clock or keyboard in here, so the same rules can run without
 // graphics when AI fighters are trained. Call stepFight 60 times for every second of fighting.
-import { BUTTONS, MOVES } from './moves.js';
+import { BUTTONS, ENERGY_MOVES, MOVES } from './moves.js';
 import { tuning } from './tuning.js';
 
 const STEP = 1 / 60;
-const NO_INPUT = { left: false, right: false, up: false, down: false, punch: false, kick: false };
+const NO_INPUT = { left: false, right: false, up: false, down: false, punch: false, kick: false, special: false };
+const PRESSES = [...Object.keys(BUTTONS), 'special'];
 const FREE = ['idle', 'walk', 'crouch']; // while doing these you can start anything
 
 // action is one of: idle, walk, crouch, jumpStart, air, landing, attack, hurt. frame counts how long it has lasted.
@@ -12,7 +13,8 @@ const newFighter = (x, facing) => ({
   x, y: 0, vx: 0, vy: 0, facing, action: 'idle', frame: 0, jumpWay: 0,
   move: null, landed: false,         // the attack being done, and whether it has already hit
   hurt: null,                        // the name of the move that hit this fighter
-  held: { punch: false, kick: false }, want: null, // buttons held, and the last press still waiting to be used
+  energy: 0,
+  held: { punch: false, kick: false, special: false }, want: null, // buttons held, and the last press still waiting to be used
 });
 
 export function createFight() {
@@ -33,12 +35,21 @@ const speedFor = (fighter, way, forward, back) => way * (way === fighter.facing 
 
 function startAttack(fighter, name) {
   Object.assign(fighter, { action: 'attack', frame: 0, move: name, landed: false, want: null });
+  fighter.energy -= MOVES[name].cost ?? 0;
 }
+
+// The strongest energy move this fighter can pay for, or undefined.
+export const energyMove = (fighter) => ENERGY_MOVES.find((name) => MOVES[name].cost <= fighter.energy);
+
+// Which attack a remembered press starts for a fighter who is free to move, or undefined for none.
+const attackFor = (fighter, { button, crouching }) => (button === 'special' ? energyMove(fighter) : BUTTONS[button][crouching ? 'crouching' : 'standing']);
+
+const gainEnergy = (fighter, amount) => { fighter.energy = Math.min(fighter.energy + amount, tuning.energyFull); };
 
 // Remembers a fresh button press for a moment, so pressing slightly early still works.
 function listen(fighter, input) {
   if (fighter.want && ++fighter.want.age > tuning.rememberPress) fighter.want = null;
-  for (const button of Object.keys(BUTTONS)) {
+  for (const button of PRESSES) {
     if (input[button] && !fighter.held[button]) fighter.want = { button, crouching: Boolean(input.down), age: 0 };
     fighter.held[button] = Boolean(input[button]);
   }
@@ -52,13 +63,14 @@ function control(fighter, input) {
   if (fighter.action === 'hurt' && fighter.y === 0 && fighter.frame >= MOVES[fighter.hurt].stun) start(fighter, 'idle');
   if (fighter.action === 'attack') {
     const move = MOVES[fighter.move];
-    const follow = fighter.want && move.next?.[fighter.want.button];
+    const follow = fighter.landed && fighter.want && move.next?.[fighter.want.button];
     if (follow && fighter.frame >= move.start + move.active + tuning.chainWait) startAttack(fighter, follow);
     else if (fighter.frame >= move.total) start(fighter, 'idle');
   }
 
-  if (FREE.includes(fighter.action) && fighter.want) {
-    startAttack(fighter, BUTTONS[fighter.want.button][fighter.want.crouching ? 'crouching' : 'standing']);
+  const attack = FREE.includes(fighter.action) && fighter.want && attackFor(fighter, fighter.want);
+  if (attack) {
+    startAttack(fighter, attack);
   } else if (fighter.action === 'jumpStart') {
     if (way) fighter.jumpWay = way; // you can still pick the direction while the knees bend
     if (fighter.frame >= tuning.jumpStart) {
@@ -133,8 +145,10 @@ function findHit(attacker, enemy) {
 }
 
 function takeHit(attacker, enemy, hit) {
-  const { push } = MOVES[hit.move];
+  const { push, damage, cost } = MOVES[hit.move];
   attacker.landed = true;
+  if (!cost) gainEnergy(attacker, damage * tuning.energyPerDamage);
+  gainEnergy(enemy, damage * tuning.energyWhenHurt);
   const inAir = enemy.y > 0;
   Object.assign(enemy, { action: 'hurt', frame: 0, hurt: hit.move, move: null, want: null, vx: hit.way * push, vy: inAir ? tuning.airHitUp : 0 });
   // With the enemy's back at the edge, the attacker slides back instead.
@@ -142,7 +156,7 @@ function takeHit(attacker, enemy, hit) {
 }
 
 // Moves the whole fight on by one frame.
-// inputs: one { left, right, up, down, punch, kick } for each fighter; true means the button is held.
+// inputs: one { left, right, up, down, punch, kick, special } for each fighter; true means the button is held.
 export function stepFight(fight, inputs) {
   const [a, b] = fight.fighters;
   fight.frame++;

@@ -74,7 +74,7 @@ test('fighters never stay stuck together, even in a corner', () => {
   const fight = createFight(); let together = 0, last = [0, 0];
   let inputs = [press(), press()];
   for (let i = 0; i < 60000; i++) {
-    if (i % 12 === 0) inputs = inputs.map(() => ({ left: random() < 0.4, right: random() < 0.4, up: random() < 0.2, down: random() < 0.2, punch: random() < 0.3, kick: random() < 0.3 }));
+    if (i % 12 === 0) inputs = inputs.map(() => ({ left: random() < 0.4, right: random() < 0.4, up: random() < 0.2, down: random() < 0.2, punch: random() < 0.3, kick: random() < 0.3, special: random() < 0.2 }));
     last = fight.fighters.map((f) => f.x);
     stepFight(fight, inputs);
     const [a, b] = fight.fighters;
@@ -183,4 +183,88 @@ test('at the edge the attacker slides back instead', () => {
   fight.fighters[1].x = tuning.arenaHalf; fight.fighters[0].x = tuning.arenaHalf - 0.7;
   attack(fight, { 0: 'punch' });
   assert.ok(fight.fighters[1].x - fight.fighters[0].x > 0.72);
+});
+
+// ---- combos and energy
+const tap = (keys, every = 6) => Object.fromEntries(keys.map((k, i) => [i * every, k]));
+// Presses the next button of a combo only once the last move has hit, like a player watching the fight.
+function combo(distance, keys) {
+  const fight = apart(distance), hits = [];
+  let next = 0;
+  for (let i = 0; i < 260; i++) {
+    const now = next === hits.length && next < keys.length ? keys[next++].split(' ') : [];
+    stepFight(fight, [press(...now), press()]);
+    hits.push(...fight.events);
+    // The enemy must never recover between two hits of a combo.
+    if (hits.length && hits.length < keys.length) assert.equal(fight.fighters[1].action, 'hurt', `${keys} from ${distance} m: escaped after ${hits.length}`);
+  }
+  return hits.map((h) => h.move);
+}
+
+test('every combo connects, near and far', () => {
+  for (const [far, keys, moves] of [
+    [1.1, ['punch', 'punch', 'punch'], ['jab', 'cross', 'hook']],
+    [1.1, ['punch', 'punch', 'kick'], ['jab', 'cross', 'sideKick']],
+    [1.3, ['kick', 'punch'], ['frontKick', 'backHook']],
+    [1.3, ['kick', 'kick', 'kick'], ['frontKick', 'roundhouse', 'reverseRoundhouse']],
+    [0.9, ['down punch', 'punch'], ['uppercut', 'frontUppercut']],
+    [0.9, ['down punch', 'down punch'], ['uppercut', 'frontUppercut']],
+  ]) for (let distance = 0.6; distance <= far + 0.01; distance += 0.1) assert.deepEqual(combo(distance, keys), moves, `${keys} from ${distance.toFixed(1)} m`);
+});
+
+test('a miss stops the combo', () => {
+  for (const [keys, first] of [[['punch', 'punch'], 'jab'], [['kick', 'kick'], 'frontKick'], [['kick', 'punch'], 'frontKick'], [['down punch', 'punch'], 'uppercut']]) {
+    const fight = apart(2.4);
+    for (let i = 0; i < MOVES[first].total - 1; i++) {
+      stepFight(fight, [press(...(tap(keys)[i]?.split(' ') ?? [])), press()]);
+      assert.equal(fight.fighters[0].move, first);
+    }
+  }
+});
+
+test('no hit can be repeated forever: the enemy always gets a chance to act', () => {
+  const fastest = Math.min(...Object.values(MOVES).map((m) => m.start));
+  for (const [name, m] of Object.entries(MOVES)) assert.ok(m.stun < m.total - m.start + fastest, name);
+  const follows = (name, seen = []) => { assert.ok(!seen.includes(name), 'a combo loops'); for (const n of Object.values(MOVES[name].next ?? {})) follows(n, [...seen, name]); };
+  for (const name in MOVES) follows(name);
+});
+
+test('hits fill the bar: all the damage for the attacker, half for the one who is hit', () => {
+  const fight = apart(0.8);
+  attack(fight, tap(['punch', 'punch', 'punch'], 12));
+  assert.deepEqual(fight.fighters.map((f) => f.energy), [30, 15]);
+  const miss = apart(2.4);
+  attack(miss, { 0: 'punch' });
+  assert.deepEqual(miss.fighters.map((f) => f.energy), [0, 0]);
+});
+
+test('the bar stops at full', () => {
+  const fight = apart(0.8);
+  fight.fighters[0].energy = fight.fighters[1].energy = 99;
+  attack(fight, { 0: 'punch' });
+  assert.deepEqual(fight.fighters.map((f) => f.energy), [100, 100]);
+});
+
+test('the energy button does the strongest move you can pay for', () => {
+  for (const [energy, move, left] of [[0, null, 0], [49, null, 49], [50, 'questionKick', 0], [99, 'questionKick', 49], [100, 'spinningHook', 0]]) {
+    const fight = apart(1);
+    fight.fighters[0].energy = energy;
+    const hits = attack(fight, { 0: 'special' });
+    assert.deepEqual(hits.map((h) => h.move), move ? [move] : [], `with ${energy}`);
+    assert.equal(fight.fighters[0].energy, left); // energy moves do not pay themselves back
+  }
+});
+
+test('with too little energy the energy button leaves you free to walk and jump', () => {
+  const fight = run(alone(), 20, press('right', 'special'));
+  assert.equal(fight.fighters[0].action, 'walk');
+  run(fight, 3, press('up', 'special'));
+  assert.equal(fight.fighters[0].action, 'jumpStart');
+});
+
+test('missing an energy move still uses the energy', () => {
+  const fight = apart(3);
+  fight.fighters[0].energy = 100;
+  assert.equal(attack(fight, { 0: 'special' }).length, 0);
+  assert.equal(fight.fighters[0].energy, 0);
 });

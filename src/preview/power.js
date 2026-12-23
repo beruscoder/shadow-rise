@@ -31,7 +31,7 @@ export function createPower(scene) {
   light.color = glow.colour.value;
   scene.add(sparks, light);
 
-  let next = 0, owed = 0, clock = 0, on = false, joints = [], tips = [];
+  let next = 0, owed = 0, clock = 0, on = false, joints = [], tips = [], shine = glow.power;
   const at = new THREE.Vector3(), middle = new THREE.Vector3();
   const spread = (amount) => (Math.random() - 0.5) * 2 * amount;
 
@@ -46,11 +46,12 @@ export function createPower(scene) {
     toggle(value) { on = value; },
     resize(pixels, fov) { screen.value = pixels / (2 * Math.tan(THREE.MathUtils.degToRad(fov / 2))); },
     // joints: places the aura rises from. tips: fists and feet that leave trails.
-    follow(newJoints, newTips) { joints = newJoints; tips = newTips.map((bone) => ({ bone, last: null })); },
+    // power: which fighter's glow to light up.
+    follow(newJoints, newTips, power = glow.power) { if (power !== shine) shine.value = 0; shine = power; joints = newJoints; tips = newTips.map((bone) => ({ bone, last: null })); },
     update(delta) {
       clock += delta;
-      glow.power.value = THREE.MathUtils.damp(glow.power.value, on ? 1 : 0, 6, delta);
-      scene.backgroundIntensity = 1 - 0.6 * glow.power.value;
+      shine.value = THREE.MathUtils.damp(shine.value, on ? 1 : 0, 6, delta);
+      scene.backgroundIntensity = 1 - 0.6 * shine.value;
       const flicker = 0.85 + 0.1 * Math.sin(clock * 23) + 0.05 * Math.sin(clock * 61);
       if (delta > 0) {
         middle.set(0, 0, 0);
@@ -71,7 +72,7 @@ export function createPower(scene) {
           tip.last = now;
         }
       }
-      light.intensity = 7 * glow.power.value * flicker;
+      light.intensity = 7 * shine.value * flicker;
       for (let i = 0; i < MAX; i++) if (life[i] > 0) {
         life[i] = Math.max(0, life[i] - fade[i] * delta);
         for (let k = 0; k < 3; k++) position[i * 3 + k] += speed[i * 3 + k] * delta;

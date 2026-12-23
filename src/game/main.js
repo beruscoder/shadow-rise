@@ -1,7 +1,10 @@
 // The game page: reads the keys, runs the fight rules 60 times a second, and draws the result.
 import * as THREE from 'three';
-import { createArena, createMaterials, fitSky } from '../preview/look.js';
-import { createFight, stepFight } from '../rules/fight.js';
+import { createArena, createMaterials, fitSky, glow } from '../preview/look.js';
+import { createPower } from '../preview/power.js';
+import { settings } from '../preview/settings.js';
+import { createFight, energyMove, stepFight } from '../rules/fight.js';
+import { ENERGY_MOVES, MOVES } from '../rules/moves.js';
 import { tuning } from '../rules/tuning.js';
 import { createActor } from './actor.js';
 import { createEffects } from './effects.js';
@@ -21,9 +24,35 @@ createArena(scene, 1.4);
 const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 60);
 
 const keyboard = createKeyboard();
-const actors = [createActor(createMaterials()), createActor(createMaterials(ENEMY_CLOTH))];
+// Each fighter has their own glow, so the fire lights up only the one who uses it.
+const glows = [0, 1].map(() => ({ ...glow, power: { value: 0 } }));
+glow.colour.value.set(settings.powers.Fire);
+const actors = [settings.clothColour, ENEMY_CLOTH].map((cloth, i) => createActor(createMaterials(cloth, glows[i])));
 scene.add(...actors.map((a) => a.root));
 const effects = createEffects(scene);
+const fire = createPower(scene);
+let burning = null; // which fighter (0 or 1) the fire is on
+function showFire(delta) {
+  const user = fight.fighters.findIndex((f) => f.action === 'attack' && f.move === ENERGY_MOVES[0]);
+  if (user >= 0 && user !== burning) {
+    burning = user;
+    fire.follow(actors[user].joints, actors[user].tips, glows[user].power);
+  }
+  fire.toggle(user >= 0);
+  fire.update(delta);
+}
+
+const bars = [...document.querySelectorAll('.energy')].map((bar) => ({ bar, fill: bar.querySelector('i'), text: bar.querySelector('span') }));
+function showEnergy() {
+  fight.fighters.forEach((fighter, i) => {
+    const ready = energyMove(fighter);
+    bars[i].fill.style.width = `${(fighter.energy / tuning.energyFull) * 100}%`;
+    bars[i].bar.classList.toggle('ready', Boolean(ready));
+    bars[i].bar.classList.toggle('full', ready === ENERGY_MOVES[0]);
+    const text = ready && i === 0 ? `Press I: ${MOVES[ready].animation}` : 'Energy';
+    if (bars[i].text.textContent !== text) bars[i].text.textContent = text;
+  });
+}
 
 let fight, before, view = null;
 const places = () => fight.fighters.map(({ x, y }) => ({ x, y }));
@@ -68,6 +97,7 @@ function resize() {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   fitSky(scene, camera.aspect);
+  fire.resize(innerHeight * renderer.getPixelRatio(), camera.fov);
 }
 addEventListener('resize', resize);
 resize();
@@ -88,6 +118,8 @@ renderer.setAnimationLoop((now) => {
   const spots = fight.fighters.map((f, i) => ({ x: THREE.MathUtils.lerp(before[i].x, f.x, mix), y: THREE.MathUtils.lerp(before[i].y, f.y, mix) }));
   actors.forEach((actor, i) => actor.draw(fight.fighters[i], spots[i].x, spots[i].y, delta, mix));
   effects.update(fight, delta);
+  showFire(delta);
+  showEnergy();
   aim(spots, delta);
   for (const label of keyLabels) label.classList.toggle('on', Boolean(keyboard.held[label.dataset.input]));
   renderer.render(scene, camera);
