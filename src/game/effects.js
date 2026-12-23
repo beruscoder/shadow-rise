@@ -51,10 +51,11 @@ export function createEffects(scene) {
   };
 
   return {
-    hit({ x, y, move }) {
+    hit({ x, y, move, blocked }) {
       const flash = flashes[next++ % flashes.length];
       flash.age = 0;
-      flash.size = 0.45 + MOVES[move].damage * 0.03; // stronger hits flash bigger
+      flash.size = 0.45 + MOVES[move].damage * (blocked ? 0.005 : 0.03); // stronger hits flash bigger, blocked ones stay small
+      flash.sprite.material.color.set(blocked ? 0x8fc4ff : 0xffffff); // blue = blocked
       flash.sprite.position.set(x, y, 0.15);
       flash.sprite.material.rotation = next * 0.7;
       flash.sprite.visible = true;

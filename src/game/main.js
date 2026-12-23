@@ -9,6 +9,7 @@ import { tuning } from '../rules/tuning.js';
 import { createActor } from './actor.js';
 import { createEffects } from './effects.js';
 import { createKeyboard } from './keyboard.js';
+import { createPractice } from './practice.js';
 
 const STEP = 1 / 60;
 // The camera never comes so close that the head of a jumping fighter leaves the picture.
@@ -20,10 +21,11 @@ renderer.shadowMap.enabled = true;
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
-createArena(scene, 1.4);
+createArena(scene, 1.65); // wide enough for a fighter to fall over at the edge
 const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 60);
 
 const keyboard = createKeyboard();
+const practice = createPractice(); // presses the buttons for the blue fighter
 // Each fighter has their own glow, so the fire lights up only the one who uses it.
 const glows = [0, 1].map(() => ({ ...glow, power: { value: 0 } }));
 glow.colour.value.set(settings.powers.Fire);
@@ -41,6 +43,29 @@ function showFire(delta) {
   fire.toggle(user >= 0);
   fire.update(delta);
 }
+
+const healthBars = [...document.querySelectorAll('.health')].map((bar) => ({ bar, fill: bar.querySelector('i'), healed: bar.querySelector('b') }));
+function showHealth() {
+  fight.fighters.forEach((fighter, i) => { healthBars[i].fill.style.width = `${(fighter.health / tuning.health) * 100}%`; });
+}
+function showHealing({ by, healed }) {
+  if (!healed) return;
+  const { bar, healed: text } = healthBars[by];
+  text.textContent = `+${healed}`;
+  bar.classList.remove('healed');
+  void bar.offsetWidth; // makes the flash start again from the beginning
+  bar.classList.add('healed');
+}
+
+const ending = document.getElementById('ending');
+function showEnding() {
+  const show = Boolean(fight.over) && Math.max(...fight.fighters.map((f) => (f.action === 'down' ? f.frame : 0))) > 45; // let him fall first
+  if (show && ending.hidden) ending.querySelector('span').textContent = { 0: 'You win!', 1: 'Blue wins.' }[fight.over.winner] ?? 'Both fell: a draw.';
+  ending.hidden = !show;
+}
+const practiceText = document.getElementById('practice');
+const showPractice = () => { practiceText.textContent = `Blue ${practice.mode}`; };
+showPractice();
 
 const bars = [...document.querySelectorAll('.energy')].map((bar) => ({ bar, fill: bar.querySelector('i'), text: bar.querySelector('span') }));
 function showEnergy() {
@@ -61,11 +86,13 @@ function restart() {
   before = places();
   view = null;
   for (const actor of actors) actor.forget();
+  for (const { bar } of healthBars) bar.classList.remove('healed');
 }
 restart();
 addEventListener('keydown', (event) => {
   if (event.ctrlKey || event.metaKey || event.repeat) return;
   if (event.code === 'KeyR') restart();
+  if (event.code === 'KeyO') { practice.change(); showPractice(); }
   if (event.code === 'KeyB') effects.toggleBoxes();
 });
 
@@ -109,8 +136,8 @@ renderer.setAnimationLoop((now) => {
   waiting += delta;
   while (waiting >= STEP) {
     before = places();
-    stepFight(fight, [keyboard.read()]); // the second fighter has no controls yet
-    for (const event of fight.events) effects.hit(event);
+    stepFight(fight, [keyboard.read(), practice.read(fight)]);
+    for (const event of fight.events) { effects.hit(event); showHealing(event); }
     waiting -= STEP;
   }
   // The screen may refresh between two frames of the rules, so draw the point in between.
@@ -119,8 +146,11 @@ renderer.setAnimationLoop((now) => {
   actors.forEach((actor, i) => actor.draw(fight.fighters[i], spots[i].x, spots[i].y, delta, mix));
   effects.update(fight, delta);
   showFire(delta);
+  showHealth();
   showEnergy();
-  aim(spots, delta);
+  showEnding();
+  // A fallen body lies behind the spot the fighter stood on, so point the camera at the body.
+  aim(spots.map(({ x }, i) => ({ x: fight.fighters[i].action === 'down' ? x - fight.fighters[i].facing * 1.1 : x })), delta);
   for (const label of keyLabels) label.classList.toggle('on', Boolean(keyboard.held[label.dataset.input]));
   renderer.render(scene, camera);
 });

@@ -1,6 +1,6 @@
 # Shadow Rise: game plan
 
-**Current phase: 1, the prototype** (step 2 of 5: punches and kicks that hit, with combos and energy)
+**Current phase: 1, the prototype** (step 3 of 5: health bars, healing, blocking and the K.O.)
 
 Numbers here are starting points. Change them after playing.
 
@@ -15,7 +15,7 @@ Everyone is born with one secret move. The Hollow King steals birth moves, and y
 
 ## Controls
 
-A / D walk, W jump, S crouch (or the arrow keys), J punch, K kick, I energy move. L is planned for block. The super key will be chosen when it is built.
+A / D walk, W jump, S crouch (or the arrow keys), J punch, K kick, I energy move, L block. Hold S + L to block low kicks; a standing block stops everything else. The super key will be chosen when it is built.
 
 **Combos** (each hit must land): J J J, J J K, K J, K K K, and S+J then J.
 
@@ -44,6 +44,8 @@ Players and AI build moves from the same blocks. A normal attack has **10 points
 | Super | Birth move + a learned move; once per fight |
 
 "Energy" here means a bar that fills during a fight. It never limits how often someone can play. It fills by the damage you do, plus half the damage you take; a miss gives nothing. Until created moves arrive, half a bar gives the question mark kick and a full bar gives the spinning hook kick with fire.
+
+**Health:** 200. A power hit (energy move) that lands gives health back: 15 for the question mark kick, 30 for the spinning hook kick, never above full. A blocked hit does a fifth of its damage and heals nothing. At zero health the fighter falls: K.O.
 
 **Saved to win from enemies:** crescent kick and hook kick.
 
@@ -88,7 +90,7 @@ Each stage: 3 normal fighters, a bodyguard, the villain, then copy a move and cr
 - [ ] **1. Prototype:** two fighters, movement, punch, kick, block, health and rounds
   1. Walking, jumping and crouching
   2. Punches and kicks that hit, combos and the energy bar
-  3. Health bars and blocking
+  3. Health bars, healing, blocking and the K.O.
   4. Rounds and a timer
   5. A simple computer enemy
 - [ ] **2. Good feel:** hit pauses, knockback, hit reactions, sound, slow-motion final hit

@@ -23,9 +23,15 @@ export const tuning = {
   standTall: 1.75,     // height of the body that can be hit when standing
   crouchTall: 1.35,    // and when crouching: high punches pass over
 
+  // Health and blocking
+  health: 200,         // health at the start of a fight (higher = longer fights)
+  blockedDamage: 0.2,  // how much of the damage still gets through a block (0 = none, 1 = all)
+  blockedPush: 0.5,    // how much of the push still gets through a block
+  blockStun: 14,       // frames you cannot move after blocking a hit
+
   // Energy
   energyFull: 100,     // a full bar. What each energy move costs is in moves.js
-  energyPerDamage: 1,  // energy gained for each point of damage you do
+  energyPerDamage: 1,  // energy gained for each point of damage you do (blocked hits do less, so they give less)
   energyWhenHurt: 0.5, // energy gained for each point of damage you take
 
   // Space

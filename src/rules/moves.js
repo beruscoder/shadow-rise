@@ -4,13 +4,14 @@
 //   total    frames until you can move again (this is the length of the animation)
 //   reach    how far in front of the fighter it hits
 //   low/high the part of the body's height it covers (0 = floor, 1.75 = top of the head)
-//   damage   also fills the energy bar; it will take health away when health bars arrive
+//   damage   health it takes away; it also fills the energy bar
 //   stun     frames the enemy cannot move after being hit
 //   push     how hard the enemy is knocked back (metres per second)
 //   step     how fast the attacker slides forward before the hit
 //   part     where the enemy feels it: head, body or leg
 //   next     which move follows if this one HITS and you press the button (this is what makes a combo)
 //   cost     energy it uses up (only for energy moves; these do not refill the attacker's bar)
+//   heal     health the attacker gets back if it hits and is not blocked
 export const MOVES = {
   jab: { animation: 'Jab', start: 8, active: 4, total: 25, reach: 0.95, low: 1.38, high: 1.55, damage: 5, stun: 19, push: 1.4, step: 0, part: 'head', next: { punch: 'cross' } },
   cross: { animation: 'Cross', start: 11, active: 5, total: 35, reach: 1.02, low: 1.36, high: 1.52, damage: 10, stun: 30, push: 1.6, step: 1.0, part: 'head', next: { punch: 'hook', kick: 'sideKick' } },
@@ -27,8 +28,8 @@ export const MOVES = {
   frontUppercut: { animation: 'Uppercut, front hand', start: 12, active: 6, total: 42, reach: 0.59, low: 1.1, high: 1.65, damage: 15, stun: 32, push: 3.4, step: 1.6, part: 'head' },
 
   // These need energy.
-  questionKick: { animation: 'Question mark kick', start: 25, active: 5, total: 64, reach: 1.02, low: 1.38, high: 1.6, damage: 25, stun: 38, push: 4.6, step: 0.4, part: 'head', cost: 50 },
-  spinningHook: { animation: 'Spinning hook kick', start: 33, active: 5, total: 72, reach: 1.04, low: 1.38, high: 1.6, damage: 40, stun: 44, push: 6.5, step: 0.4, part: 'head', cost: 100 },
+  questionKick: { animation: 'Question mark kick', start: 25, active: 5, total: 64, reach: 1.02, low: 1.38, high: 1.6, damage: 25, stun: 38, push: 4.6, step: 0.4, part: 'head', cost: 50, heal: 15 },
+  spinningHook: { animation: 'Spinning hook kick', start: 33, active: 5, total: 72, reach: 1.04, low: 1.38, high: 1.6, damage: 40, stun: 44, push: 6.5, step: 0.4, part: 'head', cost: 100, heal: 30 },
 };
 
 // Which move a button starts, standing or crouching.

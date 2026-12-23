@@ -1,8 +1,8 @@
-// Turns key presses into the { left, right, up, down, punch, kick, special } inputs that the fight rules understand.
+// Turns key presses into the { left, right, up, down, punch, kick, special, block } inputs that the fight rules understand.
 // Change the letters here to use other keys. Names are key positions, so they work on any layout.
 const KEYS = {
   KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down',
-  KeyJ: 'punch', KeyK: 'kick', KeyI: 'special',
+  KeyJ: 'punch', KeyK: 'kick', KeyI: 'special', KeyL: 'block',
   ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down',
 };
 

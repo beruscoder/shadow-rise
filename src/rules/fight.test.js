@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { createFight, stepFight } from './fight.js';
 import { MOVES } from './moves.js';
 import { tuning } from './tuning.js';
+import { createPractice } from '../game/practice.js';
 
 const press = (...keys) => ({ left: false, right: false, up: false, down: false, ...Object.fromEntries(keys.map((k) => [k, true])) });
 const run = (fight, frames, one = press(), two = press(), look = () => {}) => {
@@ -74,7 +75,8 @@ test('fighters never stay stuck together, even in a corner', () => {
   const fight = createFight(); let together = 0, last = [0, 0];
   let inputs = [press(), press()];
   for (let i = 0; i < 60000; i++) {
-    if (i % 12 === 0) inputs = inputs.map(() => ({ left: random() < 0.4, right: random() < 0.4, up: random() < 0.2, down: random() < 0.2, punch: random() < 0.3, kick: random() < 0.3, special: random() < 0.2 }));
+    if (i % 12 === 0) inputs = inputs.map(() => ({ left: random() < 0.4, right: random() < 0.4, up: random() < 0.2, down: random() < 0.2, punch: random() < 0.3, kick: random() < 0.3, special: random() < 0.2, block: random() < 0.2 }));
+    for (const f of fight.fighters) f.health = tuning.health; // keep the fight going
     last = fight.fighters.map((f) => f.x);
     stepFight(fight, inputs);
     const [a, b] = fight.fighters;
@@ -267,4 +269,116 @@ test('missing an energy move still uses the energy', () => {
   fight.fighters[0].energy = 100;
   assert.equal(attack(fight, { 0: 'special' }).length, 0);
   assert.equal(fight.fighters[0].energy, 0);
+});
+
+// ---- health, blocking and the knockout
+const HIGH = ['punch', 'kick', 'special'];
+const healths = (fight) => fight.fighters.map((f) => f.health);
+
+test('a hit takes away its damage, and a miss takes nothing', () => {
+  const fight = apart(0.8);
+  attack(fight, { 0: 'kick' });
+  assert.deepEqual(healths(fight), [tuning.health, tuning.health - MOVES.frontKick.damage]);
+  const miss = apart(2.4);
+  attack(miss, { 0: 'kick' });
+  assert.deepEqual(healths(miss), [tuning.health, tuning.health]);
+});
+
+test('a high block stops everything except low kicks, and a low block stops low kicks', () => {
+  const against = (keys, ...hold) => {
+    const fight = apart(0.8);
+    fight.fighters[0].energy = 50;
+    run(fight, 10, press(), press(...hold));
+    return [attack(fight, { 0: keys }, { two: press(...hold) }), fight];
+  };
+  for (const keys of [...HIGH, 'down punch']) {
+    const [hits, fight] = against(keys, 'block');
+    assert.deepEqual(hits.map((h) => h.blocked), [true], keys);
+    const { damage } = MOVES[hits[0].move];
+    assert.equal(fight.fighters[1].health, tuning.health - damage * tuning.blockedDamage);
+  }
+  assert.deepEqual(against('down kick', 'block')[0].map((h) => h.blocked), [false]);
+  assert.deepEqual(against('down kick', 'block', 'down')[0].map((h) => h.blocked), [true]);
+  assert.deepEqual(against('kick', 'block', 'down')[0].map((h) => h.blocked), [false]);
+  assert.equal(against('punch', 'block', 'down')[0].length, 0); // goes over a low block
+});
+
+test('a block stops the combo, and the blocker recovers first', () => {
+  const fight = apart(0.8);
+  const hits = attack(fight, { 0: 'punch', 8: 'punch', 14: 'punch' }, { frames: 24, two: press('block') });
+  assert.deepEqual(hits.map((h) => h.move), ['jab']);
+  for (const [name, m] of Object.entries(MOVES)) assert.ok(tuning.blockStun <= m.total - m.start, name);
+});
+
+test('blocking keeps you in place, and letting go frees you', () => {
+  const fight = run(alone(), 30, press('block', 'right', 'up'));
+  assert.equal(fight.fighters[0].action, 'block');
+  assert.equal(fight.fighters[0].x, -tuning.startApart / 2);
+  assert.equal(run(fight, 10, press('right')).fighters[0].action, 'walk');
+});
+
+test('energy moves give health back only when they land, and never above full', () => {
+  const power = (health, energy, two = press(), distance = 1) => {
+    const fight = apart(distance);
+    Object.assign(fight.fighters[0], { health, energy });
+    run(fight, 2, press(), two);
+    const hits = attack(fight, { 0: 'special' }, { two });
+    return [fight.fighters[0].health, hits[0]?.healed];
+  };
+  assert.deepEqual(power(100, 50), [115, 15]);
+  assert.deepEqual(power(100, 100), [130, 30]);
+  assert.deepEqual(power(tuning.health - 4, 100), [tuning.health, 4]);
+  assert.deepEqual(power(100, 100, press('block')), [100, 0]);
+  assert.deepEqual(power(100, 100, press(), 3), [100, undefined]);
+  const plain = apart(0.8);
+  plain.fighters[0].health = 100;
+  attack(plain, { 0: 'kick' });
+  assert.equal(plain.fighters[0].health, 100);
+});
+
+test('at zero health the fighter falls, stays down, and nobody can act', () => {
+  const fight = apart(0.8);
+  fight.fighters[1].health = 5;
+  attack(fight, { 0: 'punch' }, { frames: 60 });
+  const [winner, loser] = fight.fighters;
+  assert.deepEqual([fight.over, loser.health, loser.action], [{ winner: 0 }, 0, 'down']);
+  const spot = winner.x;
+  assert.equal(attack(fight, { 0: 'punch', 40: 'kick', 100: 'right' }, { two: press('punch', 'right') }).length, 0);
+  assert.deepEqual([winner.action, winner.x, loser.action, loser.health], ['idle', spot, 'down', 0]);
+});
+
+test('a fighter knocked out in the air lands and stays down', () => {
+  const fight = apart(0.9);
+  Object.assign(fight.fighters[1], { action: 'air', y: 0.4, vy: 1, health: 1 });
+  attack(fight, { 0: 'kick' });
+  assert.deepEqual([fight.fighters[1].action, fight.fighters[1].y, fight.over.winner], ['down', 0, 0]);
+});
+
+test('both can be knocked out at once, and healing does not save only one of them', () => {
+  const fight = apart(0.8);
+  for (const f of fight.fighters) f.health = 5;
+  run(fight, 9, press('punch'), press('punch'));
+  assert.deepEqual([fight.over, healths(fight)], [{ winner: null }, [0, 0]]);
+  const power = apart(1);
+  for (const f of power.fighters) Object.assign(f, { health: 20, energy: 100 });
+  run(power, MOVES.spinningHook.start + 1, press('special'), press('special'));
+  assert.deepEqual([power.over, healths(power)], [{ winner: null }, [0, 0]]);
+});
+
+test('the practice fighter can stand, block and attack', () => {
+  const play = (changes, one) => {
+    const fight = createFight(), practice = createPractice(), seen = new Set();
+    for (let i = 0; i < changes; i++) practice.change();
+    for (let i = 0; i < 1500; i++) {
+      stepFight(fight, [one, practice.read(fight)]);
+      for (const e of fight.events) if (e.by === 1) seen.add(e.move + (e.blocked ? ' blocked' : ''));
+    }
+    return { fight, seen: [...seen].sort() };
+  };
+  assert.deepEqual(play(0, press()).seen, []);
+  assert.equal(play(1, press()).fight.fighters[1].action, 'block');
+  const { fight, seen } = play(2, press());
+  assert.ok(['jab', 'frontKick', 'lowKick'].every((m) => seen.includes(m)), seen.join());
+  assert.ok(fight.fighters[0].health < tuning.health);
+  assert.ok(play(2, press('block')).seen.includes('jab blocked'));
 });

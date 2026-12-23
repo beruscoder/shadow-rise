@@ -7,7 +7,7 @@ import { tuning } from '../rules/tuning.js';
 const BLEND = 0.09;     // seconds to melt from one body shape into the next
 const QUICK = 0.035;    // the same, for attacks and hits, which must look sharp
 const HURT = { head: 'hurtHead', body: 'hurtBody', leg: 'hurtLeg' };
-const SHAPES = ['idle', 'walk', 'crouch', 'jump', ...Object.values(HURT), ...Object.values(MOVES).map((m) => m.animation)];
+const SHAPES = ['idle', 'walk', 'crouch', 'jump', 'blockHigh', 'blockLow', 'fall', ...Object.values(HURT), ...Object.values(MOVES).map((m) => m.animation)];
 const TURN = 0.14;      // seconds to turn around
 const STRIDE = 1.64;    // metres covered by one full walk cycle, so the feet do not slide
 
@@ -46,14 +46,23 @@ export function createActor(materials) {
       shape = HURT[part];
       actions[shape].time = Math.min((fighter.frame + mix) / stun, 1) * length(shape);
     }
-    const blend = ['attack', 'hurt'].includes(fighter.action) ? QUICK : BLEND;
+    const blocking = ['block', 'guard'].includes(fighter.action);
+    if (blocking) {
+      shape = fighter.low ? 'blockLow' : 'blockHigh';
+      actions[shape].time = fighter.action === 'guard' ? Math.min((fighter.frame + mix) / tuning.blockStun, 1) * length(shape) : 0;
+    }
+    if (fighter.action === 'down') {
+      shape = 'fall';
+      actions.fall.time = Math.min((fighter.frame + mix) / 60, length('fall'));
+    }
+    const blend = blocking || ['attack', 'hurt', 'down'].includes(fighter.action) ? QUICK : BLEND;
 
     clock += delta;
     actions.idle.time = clock % length('idle');
     if (shape === 'walk') stride += (moved * fighter.facing) / STRIDE;
     actions.walk.time = THREE.MathUtils.euclideanModulo(stride, 1) * length('walk');
     // How deep to bend: all the way for a crouch, part of the way before and after a jump.
-    const depth = { crouch: 1, jumpStart: 0.55, landing: 0.6 * (1 - fighter.frame / (tuning.landing + 1)) }[fighter.action] ?? 0;
+    const depth = { crouch: 1, jumpStart: 0.55, landing: 0.6 * (1 - fighter.frame / (tuning.landing + 1)) }[fighter.action] ?? (blocking && fighter.low ? 1 : 0);
     crouch += THREE.MathUtils.clamp(depth - crouch, -delta / 0.12, delta / 0.08);
     actions.crouch.time = crouch * length('crouch');
     if (fighter.action === 'air') {

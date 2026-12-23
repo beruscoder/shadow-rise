@@ -81,6 +81,14 @@ const MOVEMENT = {
   ] },
 };
 
+// Blocking: 0 = holding the block, then the arms are knocked back by a hit, 1 = steady again.
+const HIGH_BLOCK = pose({ x: -0.03, spine: -8, twist: 4, head: -10, armF: 84, foreF: 98, armB: 74, foreB: 110, thighF: 34, shinF: -40, thighB: -16, shinB: -32 });
+const LOW_BLOCK = pose({ spine: -26, twist: 6, head: 14, armF: 34, foreF: 30, armB: 40, foreB: 62, thighF: 75, shinF: -103, thighB: 8.5, shinB: -99.5, footB: -30 });
+for (const [name, block, hit] of [
+  ['blockHigh', HIGH_BLOCK, { x: -0.09, spine: 4, head: -4, armF: 68, foreF: 116, armB: 58, foreB: 124 }],
+  ['blockLow', LOW_BLOCK, { x: -0.06, spine: -18, armF: 22, foreF: 40, armB: 28, foreB: 72 }],
+]) MOVEMENT[name] = { loop: false, keys: [[0, block], [0.25, { ...block, ...hit }], [1, block]] };
+
 const PARENT = {
   hips: null, spine: 'hips', head: 'spine', armF: 'spine', armB: 'spine', foreF: 'armF', foreB: 'armB',
   thighF: 'hips', thighB: 'hips', shinF: 'thighF', shinB: 'thighB', footF: 'shinF', footB: 'shinB',

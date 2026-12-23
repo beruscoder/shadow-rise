@@ -11,24 +11,46 @@
   kbd { font: inherit; font-weight: 700; padding: 1px 8px; border-radius: 4px; background: #0b0709cc; }
   kbd.on { background: #f2a65a; color: #1a0d12; }
   #combos { display: block; font-size: 14px; opacity: 0.85; margin-bottom: 4px; }
-  .energy { position: fixed; top: 16px; width: min(38vw, 420px); text-shadow: 0 1px 4px #000; }
-  .energy:nth-of-type(1) { left: 16px; }
-  .energy:nth-of-type(2) { right: 16px; text-align: right; }
+  .side { position: fixed; top: 16px; width: min(40vw, 440px); text-shadow: 0 1px 4px #000; }
+  .side.right { right: 16px; text-align: right; }
+  .side.left { left: 16px; }
   .track { position: relative; height: 12px; border-radius: 6px; overflow: hidden; background: #0b0709cc; }
   .track::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: #fff9; } /* half: the first energy move */
   .track i { display: block; height: 100%; width: 0; background: #a8703f; transition: width 0.15s; }
-  .energy:nth-of-type(2) .track i { margin-left: auto; }
+  .right .track i { margin-left: auto; }
   .ready .track i { background: #ffb347; }
   .full .track i { background: #ff5a1a; }
+  .health { position: relative; margin-bottom: 6px; }
+  .health .track { height: 20px; }
+  .health .track::after { display: none; }
+  .health .track i { background: #d8443c; }
+  .health b { position: absolute; top: -3px; right: 8px; font-size: 18px; opacity: 0; } /* "+30" */
+  .right .health b { right: auto; left: 8px; }
+  .healed .track { animation: flash 0.9s; }
+  .healed b { animation: rise 1.2s; color: #9dffb0; }
+  @keyframes flash { 0%, 60% { box-shadow: 0 0 0 3px #5fe07a; } 100% { box-shadow: 0 0 0 3px #5fe07a00; } }
+  @keyframes rise { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+  #ending { position: fixed; left: 0; right: 0; top: 22vh; text-align: center; font-size: 22px; text-shadow: 0 2px 8px #000; }
+  #ending b { display: block; font-size: 96px; line-height: 1.1; color: #b3201a; text-shadow: 0 0 12px #fff8; }
+  #ending p { display: inline-block; margin: 0; padding: 4px 16px; border-radius: 8px; background: #0b0709cc; }
+  #ending[hidden] { display: none; }
   #start { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; background: #0b0709b8; cursor: pointer; }
   #start b { font-size: 34px; }
   #start[hidden] { display: none; }
 </style>
 </head>
 <body>
+<div class="side left">
+<div class="health"><div class="track"><i></i></div><b></b></div>
 <div class="energy"><div class="track"><i></i></div><span>Energy</span></div>
+</div>
+<div class="side right">
+<div class="health"><div class="track"><i></i></div><b></b></div>
 <div class="energy"><div class="track"><i></i></div><span>Energy</span></div>
-<p id="keys"><span id="combos">Combos, if every hit lands: &nbsp; J J J &nbsp;·&nbsp; J J K &nbsp;·&nbsp; K J &nbsp;·&nbsp; K K K &nbsp;·&nbsp; hold S + J, then J</span><kbd data-input="left">A</kbd> <kbd data-input="right">D</kbd> hold to walk &nbsp; <kbd data-input="up">W</kbd> jump &nbsp; <kbd data-input="down">S</kbd> crouch &nbsp; <kbd data-input="punch">J</kbd> punch &nbsp; <kbd data-input="kick">K</kbd> kick &nbsp; <kbd data-input="special">I</kbd> energy move &nbsp; <kbd>R</kbd> start again &nbsp; <kbd>B</kbd> show hit boxes</p>
+<span id="practice"></span>
+</div>
+<div id="ending" hidden><b>K.O.</b><p><span></span> Press R to fight again.</p></div>
+<p id="keys"><span id="combos">Combos, if every hit lands: &nbsp; J J J &nbsp;·&nbsp; J J K &nbsp;·&nbsp; K J &nbsp;·&nbsp; K K K &nbsp;·&nbsp; hold S + J, then J</span><kbd data-input="left">A</kbd>&nbsp;<kbd data-input="right">D</kbd>&nbsp;hold&nbsp;to&nbsp;walk &nbsp; <kbd data-input="up">W</kbd>&nbsp;jump &nbsp; <kbd data-input="down">S</kbd>&nbsp;crouch &nbsp; <kbd data-input="punch">J</kbd>&nbsp;punch &nbsp; <kbd data-input="kick">K</kbd>&nbsp;kick &nbsp; <kbd data-input="special">I</kbd>&nbsp;energy&nbsp;move &nbsp; <kbd data-input="block">L</kbd>&nbsp;block &nbsp; <kbd>R</kbd>&nbsp;start&nbsp;again &nbsp; <kbd>O</kbd>&nbsp;change&nbsp;blue &nbsp; <kbd>B</kbd>&nbsp;show&nbsp;hit&nbsp;boxes</p>
 <div id="start" hidden><b>Click here to play</b>The game cannot hear your keys until you click it.</div>
 <script type="module" src="/src/game/main.js"></script>
 </body>

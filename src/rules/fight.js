@@ -4,14 +4,18 @@ import { BUTTONS, ENERGY_MOVES, MOVES } from './moves.js';
 import { tuning } from './tuning.js';
 
 const STEP = 1 / 60;
-const NO_INPUT = { left: false, right: false, up: false, down: false, punch: false, kick: false, special: false };
+const NO_INPUT = { left: false, right: false, up: false, down: false, punch: false, kick: false, special: false, block: false };
 const PRESSES = [...Object.keys(BUTTONS), 'special'];
-const FREE = ['idle', 'walk', 'crouch']; // while doing these you can start anything
+const FREE = ['idle', 'walk', 'crouch', 'block']; // while doing these you can start anything
 
-// action is one of: idle, walk, crouch, jumpStart, air, landing, attack, hurt. frame counts how long it has lasted.
+// action is one of: idle, walk, crouch, jumpStart, air, landing, attack, hurt,
+// block (holding a block), guard (just blocked a hit), down (knocked out). frame counts how long it has lasted.
 const newFighter = (x, facing) => ({
   x, y: 0, vx: 0, vy: 0, facing, action: 'idle', frame: 0, jumpWay: 0,
-  move: null, landed: false,         // the attack being done, and whether it has already hit
+  move: null, landed: false,         // the attack being done, and whether it has already touched the enemy
+  combo: false,                      // whether it got past the block, so the next move of a combo may follow
+  low: false,                        // blocking low (crouched) instead of high
+  health: tuning.health,
   hurt: null,                        // the name of the move that hit this fighter
   energy: 0,
   held: { punch: false, kick: false, special: false }, want: null, // buttons held, and the last press still waiting to be used
@@ -19,7 +23,8 @@ const newFighter = (x, facing) => ({
 
 export function createFight() {
   // events: what happened in the last frame, for drawing and sound.
-  return { frame: 0, events: [], fighters: [newFighter(-tuning.startApart / 2, 1), newFighter(tuning.startApart / 2, -1)] };
+  // over: null while fighting, then { winner }: 0 or 1, or null if both fell at the same moment.
+  return { frame: 0, events: [], over: null, fighters: [newFighter(-tuning.startApart / 2, 1), newFighter(tuning.startApart / 2, -1)] };
 }
 
 const towards = (value, target, most) => value + Math.min(Math.max(target - value, -most), most);
@@ -34,7 +39,7 @@ function start(fighter, action) {
 const speedFor = (fighter, way, forward, back) => way * (way === fighter.facing ? forward : back);
 
 function startAttack(fighter, name) {
-  Object.assign(fighter, { action: 'attack', frame: 0, move: name, landed: false, want: null });
+  Object.assign(fighter, { action: 'attack', frame: 0, move: name, landed: false, combo: false, want: null });
   fighter.energy -= MOVES[name].cost ?? 0;
 }
 
@@ -61,9 +66,10 @@ function control(fighter, input) {
   const way = Number(input.right) - Number(input.left);
   if (fighter.action === 'landing' && fighter.frame >= tuning.landing) start(fighter, 'idle');
   if (fighter.action === 'hurt' && fighter.y === 0 && fighter.frame >= MOVES[fighter.hurt].stun) start(fighter, 'idle');
+  if (fighter.action === 'guard' && fighter.frame >= tuning.blockStun) start(fighter, 'idle');
   if (fighter.action === 'attack') {
     const move = MOVES[fighter.move];
-    const follow = fighter.landed && fighter.want && move.next?.[fighter.want.button];
+    const follow = fighter.combo && fighter.want && move.next?.[fighter.want.button];
     if (follow && fighter.frame >= move.start + move.active + tuning.chainWait) startAttack(fighter, follow);
     else if (fighter.frame >= move.total) start(fighter, 'idle');
   }
@@ -79,7 +85,8 @@ function control(fighter, input) {
       fighter.vx = speedFor(fighter, fighter.jumpWay, tuning.jumpForward, tuning.jumpBack);
     }
   } else if (FREE.includes(fighter.action)) {
-    if (input.up) { fighter.jumpWay = way; start(fighter, 'jumpStart'); }
+    if (input.block) { fighter.low = Boolean(input.down); start(fighter, 'block'); }
+    else if (input.up) { fighter.jumpWay = way; start(fighter, 'jumpStart'); }
     else if (input.down) start(fighter, 'crouch');
     else start(fighter, way ? 'walk' : 'idle');
   }
@@ -87,7 +94,7 @@ function control(fighter, input) {
     let wanted = 0;
     if (fighter.action === 'walk') wanted = speedFor(fighter, way, tuning.walkForward, tuning.walkBack);
     if (fighter.action === 'attack' && fighter.frame < MOVES[fighter.move].start) wanted = fighter.facing * MOVES[fighter.move].step;
-    fighter.vx = towards(fighter.vx, wanted, (fighter.action === 'hurt' ? tuning.hurtGrip : tuning.walkGrip) * STEP);
+    fighter.vx = towards(fighter.vx, wanted, (['hurt', 'guard'].includes(fighter.action) ? tuning.hurtGrip : tuning.walkGrip) * STEP);
   }
 }
 
@@ -98,16 +105,18 @@ function move(fighter) {
   fighter.y += fighter.vy * STEP;
   if (fighter.y <= 0) {
     Object.assign(fighter, { y: 0, vy: 0, vx: 0 });
-    start(fighter, 'landing');
+    if (fighter.action !== 'down') start(fighter, 'landing');
   }
 }
+
+const isLow = (fighter) => fighter.action === 'crouch' || (['block', 'guard'].includes(fighter.action) && fighter.low);
 
 const keepInside = (fighter) => { fighter.x = Math.min(Math.max(fighter.x, -tuning.arenaHalf), tuning.arenaHalf); };
 
 // Two bodies cannot share the same space: slide them apart, a little each frame.
 function separate(a, b) {
   const lower = a.y <= b.y ? a : b;
-  const clear = lower.action === 'crouch' ? tuning.crouchOverHeight : tuning.jumpOverHeight;
+  const clear = isLow(lower) ? tuning.crouchOverHeight : tuning.jumpOverHeight;
   const overlap = tuning.bodyWidth - Math.abs(a.x - b.x);
   if (overlap <= 0 || Math.abs(a.y - b.y) >= clear) return;
   const side = Math.sign(a.x - b.x) || -a.facing; // which way a must go
@@ -123,7 +132,7 @@ function separate(a, b) {
 
 // The part of a fighter that can be hit.
 export function bodyBox(fighter) {
-  const tall = fighter.action === 'crouch' ? tuning.crouchTall : tuning.standTall;
+  const tall = isLow(fighter) ? tuning.crouchTall : tuning.standTall;
   return { left: fighter.x - tuning.bodyHalf, right: fighter.x + tuning.bodyHalf, low: fighter.y, high: fighter.y + tall };
 }
 
@@ -136,27 +145,43 @@ export function attackBox(fighter) {
   return { left: Math.min(fighter.x, end), right: Math.max(fighter.x, end), low: fighter.y + low, high: fighter.y + high };
 }
 
+// A high block stops everything except leg attacks. A low block stops only leg attacks.
+function blocks(enemy, attacker) {
+  return ['block', 'guard'].includes(enemy.action) && enemy.facing === -attacker.facing && enemy.low === (MOVES[attacker.move].part === 'leg');
+}
+
 function findHit(attacker, enemy) {
-  const hit = attacker.landed ? null : attackBox(attacker);
+  const hit = attacker.landed || enemy.action === 'down' ? null : attackBox(attacker);
   const body = bodyBox(enemy);
   if (!hit || hit.left > body.right || hit.right < body.left || hit.low > body.high || hit.high < body.low) return null;
   const x = attacker.facing === 1 ? Math.min(hit.right, enemy.x) : Math.max(hit.left, enemy.x);
-  return { type: 'hit', move: attacker.move, way: attacker.facing, x, y: (Math.max(hit.low, body.low) + Math.min(hit.high, body.high)) / 2 };
+  return { type: 'hit', blocked: blocks(enemy, attacker), healed: 0, move: attacker.move, way: attacker.facing, x, y: (Math.max(hit.low, body.low) + Math.min(hit.high, body.high)) / 2 };
 }
 
 function takeHit(attacker, enemy, hit) {
-  const { push, damage, cost } = MOVES[hit.move];
+  const { cost } = MOVES[hit.move];
+  const damage = MOVES[hit.move].damage * (hit.blocked ? tuning.blockedDamage : 1);
+  const push = MOVES[hit.move].push * (hit.blocked ? tuning.blockedPush : 1);
   attacker.landed = true;
+  attacker.combo = !hit.blocked;
+  enemy.health = Math.max(enemy.health - damage, 0);
   if (!cost) gainEnergy(attacker, damage * tuning.energyPerDamage);
   gainEnergy(enemy, damage * tuning.energyWhenHurt);
   const inAir = enemy.y > 0;
-  Object.assign(enemy, { action: 'hurt', frame: 0, hurt: hit.move, move: null, want: null, vx: hit.way * push, vy: inAir ? tuning.airHitUp : 0 });
+  Object.assign(enemy, { action: hit.blocked ? 'guard' : 'hurt', frame: 0, hurt: hit.move, move: null, want: null, vx: hit.way * push, vy: inAir ? tuning.airHitUp : 0 });
   // With the enemy's back at the edge, the attacker slides back instead.
   if (!inAir && enemy.x * hit.way >= tuning.arenaHalf - 0.01) attacker.vx = -hit.way * push;
 }
 
+// Energy moves give health back, but never above full, and never to someone who was just knocked out.
+function heal(attacker, hit) {
+  if (hit.blocked || attacker.health <= 0) return;
+  hit.healed = Math.min(MOVES[hit.move].heal ?? 0, tuning.health - attacker.health);
+  attacker.health += hit.healed;
+}
+
 // Moves the whole fight on by one frame.
-// inputs: one { left, right, up, down, punch, kick, special } for each fighter; true means the button is held.
+// inputs: one { left, right, up, down, punch, kick, special, block } for each fighter; true means the button is held.
 export function stepFight(fight, inputs) {
   const [a, b] = fight.fighters;
   fight.frame++;
@@ -164,14 +189,24 @@ export function stepFight(fight, inputs) {
     const enemy = i === 0 ? b : a;
     fighter.frame++;
     if (FREE.includes(fighter.action) && enemy.x !== fighter.x) fighter.facing = Math.sign(enemy.x - fighter.x);
-    control(fighter, inputs[i] ?? NO_INPUT);
+    // After a knockout nobody can act, so the winner just finishes the move and stands.
+    if (fighter.action !== 'down') control(fighter, fight.over ? NO_INPUT : inputs[i] ?? NO_INPUT);
+    else fighter.vx = towards(fighter.vx, 0, tuning.hurtGrip * STEP);
   });
   for (const fighter of fight.fighters) { move(fighter); keepInside(fighter); }
-  separate(a, b);
+  if (!fight.over) separate(a, b);
   // Find both hits before applying them, so two fighters can hit each other at the same moment.
   const hits = [findHit(a, b), findHit(b, a)];
   if (hits[0]) takeHit(a, b, hits[0]);
   if (hits[1]) takeHit(b, a, hits[1]);
+  // Both lose their health before anyone gets some back, so it does not matter who is fighter 0.
+  if (hits[0]) heal(a, hits[0]);
+  if (hits[1]) heal(b, hits[1]);
+  const fallen = fight.fighters.filter((fighter) => fighter.health <= 0);
+  if (fallen.length && !fight.over) {
+    for (const fighter of fallen) start(fighter, 'down');
+    fight.over = { winner: fallen.length === 2 ? null : fight.fighters.findIndex((fighter) => fighter.health > 0) };
+  }
   fight.events = hits.flatMap((hit, by) => (hit ? [{ ...hit, by }] : []));
   return fight;
 }
