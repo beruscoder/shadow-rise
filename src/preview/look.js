@@ -28,30 +28,31 @@ function fighterMaterial(colour) {
   return material;
 }
 
-export const createMaterials = () => ({
+export const createMaterials = (cloth = settings.clothColour) => ({
   body: fighterMaterial(settings.bodyColour),
-  cloth: fighterMaterial(settings.clothColour),
+  cloth: fighterMaterial(cloth),
 });
 
-export function createArena(scene) {
+// size 1 fits one fighter; the game uses a bigger arena.
+export function createArena(scene, size = 1) {
   scene.background = sunset();
 
   const sun = new THREE.DirectionalLight(0xffb066, 5); // behind the fighter: bright edges, long shadow
   sun.position.set(-2.5, 4, -4);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
-  Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: 1, far: 12 });
+  Object.assign(sun.shadow.camera, { left: -3 * size, right: 3 * size, top: 3, bottom: -3, near: 1, far: 12 * size });
   sun.shadow.normalBias = 0.02;
   const front = new THREE.DirectionalLight(0x9fb4ff, 1.5); // soft cool light on the side we see
   front.position.set(3, 3, 5);
   const air = new THREE.HemisphereLight(0xffb48a, 0x2a1420, 0.9);
 
   const stone = new THREE.MeshStandardMaterial({ color: 0x6b4a4a, roughness: 0.95 });
-  const floor = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.2, 0.5, 64), stone);
+  const floor = new THREE.Mesh(new THREE.CylinderGeometry(3.4 * size, 3.2 * size, 0.5, 64), stone);
   floor.position.y = -0.25;
   floor.receiveShadow = true;
   const rings = [1.5, 3.1].map((radius) => {
-    const ring = new THREE.Mesh(new THREE.RingGeometry(radius, radius + 0.05, 64), new THREE.MeshStandardMaterial({ color: 0x2c1a20 }));
+    const ring = new THREE.Mesh(new THREE.RingGeometry(radius * size, radius * size + 0.05, 64), new THREE.MeshStandardMaterial({ color: 0x2c1a20 }));
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.003;
     ring.receiveShadow = true;

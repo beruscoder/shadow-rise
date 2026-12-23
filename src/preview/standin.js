@@ -2,6 +2,7 @@
 // Its moves are lists of joint angles in degrees. Positive angles swing a limb forward.
 // F = front limb, B = back limb. twist turns the shoulders: negative brings the back shoulder forward.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { KICKS, makeKickClip } from './kicks.js';
 import { PUNCHES, makePunchClip } from './punches.js';
 
@@ -44,6 +45,20 @@ const MOVES = {
     [0.72, pose({ x: -0.76, hips: 86, spine: 6, twist: 4, head: -10, armF: 100, foreF: 20, armB: 40, foreB: 20, thighF: 22, shinF: -30, footF: 60, thighB: 12, shinB: -16, footB: 60 })],
     [0.95, pose({ x: -0.78, hips: 90, spine: 0, twist: 0, head: 0, armF: 155, foreF: 10, armB: 12, foreB: 12, thighF: 14, shinF: -22, footF: 60, thighB: 3, shinB: -4, footB: 60 })],
     [1.6, pose({ x: -0.78, hips: 90, spine: 0, twist: 0, head: 0, armF: 155, foreF: 10, armB: 12, foreB: 12, thighF: 14, shinF: -22, footF: 60, thighB: 3, shinB: -4, footB: 60 })],
+  ] },
+};
+
+// Used by the game page only. The game decides how high the fighter is, so these are just body shapes.
+const MOVEMENT = {
+  crouch: { loop: false, keys: [
+    [0, GUARD],
+    [0.12, pose({ spine: -20, head: 14, armF: 58, foreF: 84, armB: 30, foreB: 112, thighF: 75, shinF: -103, thighB: 8.5, shinB: -99.5, footB: -30 })],
+  ] },
+  jump: { loop: false, float: true, keys: [ // 0 = take-off, 1 = landing
+    [0, pose({ spine: -6, armF: 70, armB: 40, thighF: 16, shinF: -14, footF: -28, thighB: -14, shinB: -10, footB: -40 })],
+    [0.3, pose({ spine: -16, armF: 62, armB: 34, thighF: 68, shinF: -84, footF: -22, thighB: 18, shinB: -86, footB: -48 })],
+    [0.65, pose({ spine: -16, armF: 58, armB: 30, thighF: 66, shinF: -78, footF: -18, thighB: 14, shinB: -76, footB: -44 })],
+    [1, pose({ spine: -10, thighF: 32, shinF: -34, footF: -6, thighB: -14, shinB: -24, footB: -22 })],
   ] },
 };
 
@@ -147,6 +162,18 @@ function buildBody(joints, { body, cloth }) {
   }
 }
 
+// Pieces on the same joint never move apart, so join them. Fewer pieces are much faster to draw.
+function joinPieces(joint) {
+  const byMaterial = new Map();
+  for (const mesh of joint.children.filter((child) => child.isMesh)) {
+    mesh.updateMatrix();
+    if (!byMaterial.has(mesh.material)) byMaterial.set(mesh.material, []);
+    byMaterial.get(mesh.material).push(mesh.geometry.applyMatrix4(mesh.matrix));
+    joint.remove(mesh);
+  }
+  for (const [material, pieces] of byMaterial) joint.add(new THREE.Mesh(mergeGeometries(pieces), material));
+}
+
 const smooth = (t) => t * t * (3 - 2 * t);
 
 function poseAt(keys, time) {
@@ -186,16 +213,17 @@ function lowestPoint(turns) {
 const UP = new THREE.Vector3(0, 1, 0), OUT = new THREE.Vector3(0, 0, 1);
 const SPIN = new THREE.Quaternion(), LEAN = new THREE.Quaternion();
 
-function makeClip(name, { keys }) {
+function makeClip(name, { keys, float }) {
   const length = keys.at(-1)[0];
   const steps = Math.round(length * 60);
   const times = Array.from({ length: steps + 1 }, (_, i) => (i / steps) * length);
   const positions = [];
+  const standing = -lowestPoint(turnsFor(GUARD));
   const spins = Object.fromEntries(JOINTS.map((j) => [j, []]));
   for (const time of times) {
     const p = poseAt(keys, time);
     const turns = turnsFor(p);
-    positions.push(p.x, -lowestPoint(turns), 0);
+    positions.push(p.x, float ? standing : -lowestPoint(turns), 0);
     // Shoulders twist; the arms and head turn back by the same amount, so punches still aim forward.
     const twist = rad(p.twist), inward = rad(12);
     const sideways = { spine: twist, head: -twist, armF: inward - twist, armB: -inward - twist };
@@ -220,12 +248,14 @@ export function createStandin(materials) {
     (joints[PARENT[j]] ?? root).add(joints[j]);
   }
   buildBody(joints, materials);
+  Object.values(joints).forEach(joinPieces);
   root.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
 
   // Markers on the fists and toes, so power mode knows where to draw trails.
   const tip = (joint, x, y) => { const mark = new THREE.Object3D(); mark.position.set(x, y, 0); joints[joint].add(mark); return mark; };
   const tips = [tip('foreF', 0, -FORE), tip('foreB', 0, -FORE), tip('footF', FOOT, 0), tip('footB', FOOT, 0)];
   const moves = Object.entries(MOVES).map(([name, move]) => ({ name, loop: move.loop, clip: makeClip(name, move) }));
+  for (const [name, move] of Object.entries(MOVEMENT)) moves.push({ name, group: 'movement', loop: false, clip: makeClip(name, move) });
   const rig = { GUARD, OFFSET, THIGH, SHIN, UPPER, FORE, FOOT, GROUND: { hipHeight: -lowestPoint(turnsFor(GUARD)), ankle: 0.065 } };
   for (const punch of PUNCHES) moves.push({ name: punch.name, group: 'punches', level: 'Punch', loop: false, clip: makePunchClip(punch, rig) });
   for (const kick of KICKS) moves.push({ name: kick.name, group: 'kicks', level: kick.level, loop: false, clip: makeKickClip(kick, rig) });

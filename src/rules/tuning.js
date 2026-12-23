@@ -1,0 +1,24 @@
+// Every number that decides how the fight feels. Change one, save, and the game page reloads.
+// Distances are metres, speeds are metres per second, and times are frames (60 frames = 1 second).
+export const tuning = {
+  // Walking
+  walkForward: 2.4,    // speed towards the enemy
+  walkBack: 1.9,       // speed away from the enemy
+  walkGrip: 30,        // how quickly a walk starts and stops (higher = snappier, lower = heavier)
+
+  // Jumping
+  jumpPower: 6.6,      // upward speed at take-off (higher = higher jump)
+  gravity: 18,         // how hard the ground pulls back (higher = shorter, heavier jump)
+  jumpForward: 2.9,    // sideways speed of a jump towards the enemy
+  jumpBack: 2.4,       // sideways speed of a jump away from the enemy
+  jumpStart: 4,        // frames of bending the knees before leaving the ground
+  landing: 5,          // frames of soft landing before you can move again
+
+  // Space
+  arenaHalf: 3.8,      // distance from the middle of the arena to each edge
+  startApart: 2.4,     // distance between the fighters at the start
+  bodyWidth: 0.56,     // how close two fighters can stand
+  jumpOverHeight: 0.95, // feet this high can pass over a standing enemy
+  crouchOverHeight: 0.6, // feet this high can pass over a crouching enemy
+  pushSpeed: 5,        // how fast overlapping fighters slide apart
+};

@@ -1,6 +1,6 @@
 # Shadow Rise: game plan
 
-**Current phase: 0, the animation test**
+**Current phase: 1, the prototype** (step 1 of 5: movement)
 
 Numbers here are starting points. Change them after playing.
 
@@ -15,7 +15,7 @@ Everyone is born with one secret move. The Hollow King steals birth moves, and y
 
 ## Controls
 
-Move, jump, crouch, punch, kick, block, special, super. Exact keys will be chosen in phase 1.
+A / D walk, W jump, S crouch (or the arrow keys), J punch, K kick. Block, special and super keys will be chosen when they are built.
 
 ## Creating moves
 
@@ -80,8 +80,13 @@ Each stage: 3 normal fighters, a bodyguard, the villain, then copy a move and cr
 
 ## Build phases
 
-- [ ] **0. Animation test:** one shadow fighter with idle, walk, punch, kick and fall. Does it look good?
+- [x] **0. Animation test:** one shadow fighter with idle, walk, punch, kick and fall. Does it look good?
 - [ ] **1. Prototype:** two fighters, movement, punch, kick, block, health and rounds
+  1. Walking, jumping and crouching
+  2. Punches and kicks that hit
+  3. Health bars and blocking
+  4. Rounds and a timer
+  5. A simple computer enemy
 - [ ] **2. Good feel:** hit pauses, knockback, hit reactions, sound, slow-motion final hit
 - [ ] **3. Stage 1:** three fighters, a bodyguard and the Gatekeeper, with simple coded enemies
 - [ ] **4. Special systems:** move creator, birth moves, copying, supers and finishers

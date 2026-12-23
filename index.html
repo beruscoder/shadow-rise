@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shadow Rise</title>
+<style>
+  body { margin: 0; height: 100vh; overflow: hidden; background: #1a0d12; color: #fff; font: 16px/1.4 system-ui, sans-serif; }
+  canvas { position: fixed; inset: 0; display: block; }
+  #keys { position: fixed; left: 0; right: 0; bottom: 14px; margin: 0; text-align: center; text-shadow: 0 1px 4px #000; }
+  kbd { font: inherit; font-weight: 700; padding: 1px 8px; border-radius: 4px; background: #0b0709cc; }
+  kbd.on { background: #f2a65a; color: #1a0d12; }
+  #start { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; background: #0b0709b8; cursor: pointer; }
+  #start b { font-size: 34px; }
+  #start[hidden] { display: none; }
+</style>
+</head>
+<body>
+<p id="keys"><kbd data-input="left">A</kbd> <kbd data-input="right">D</kbd> hold to walk &nbsp; <kbd data-input="up">W</kbd> jump &nbsp; <kbd data-input="down">S</kbd> crouch &nbsp; <kbd>R</kbd> start again &nbsp; (arrow keys work too)</p>
+<div id="start" hidden><b>Click here to play</b>The game cannot hear your keys until you click it.</div>
+<script type="module" src="/src/game/main.js"></script>
+</body>
+</html>
