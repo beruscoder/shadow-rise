@@ -23,7 +23,7 @@ export function createCloth(root, joints, { joint, columns, rows, place, colour,
   const solid = [
     ...['F', 'B'].flatMap((s) => [['thigh' + s, 'shin' + s, 0.13, 0.092, 0.03], ['shin' + s, 'foot' + s, 0.09, 0.06, -0.015]]),
     ['hips', 'spine', 0.125], ['spine', 'head', 0.12],
-  ].map(([a, b, thick, end = thick, ahead = 0]) => ({ a: joints[a], b: joints[b], thick: thick * root.scale.x, end: end * root.scale.x, ahead, from: new THREE.Vector3(), line: new THREE.Vector3(), long: 1 }));
+  ].map(([a, b, thick, end = thick, ahead = 0]) => ({ a: joints[a], b: joints[b], thick: thick * root.scale.x, end: end * root.scale.x, ahead, leg: joint === 'hips' ? /^(thigh|shin)/.test(a) : /^shin/.test(joint) && a === joint, from: new THREE.Vector3(), line: new THREE.Vector3(), long: 1 }));
 
   const geometry = new THREE.BufferGeometry();
   const position = new THREE.BufferAttribute(new Float32Array(count * 3), 3).setUsage(THREE.DynamicDrawUsage);
@@ -39,6 +39,8 @@ export function createCloth(root, joints, { joint, columns, rows, place, colour,
   root.add(mesh);
 
   const gap = new THREE.Vector3(), inside = new THREE.Matrix4(), show = new THREE.Vector3();
+  // Skirts and trouser legs hang around a leg. outward = which way each point should be from it, so a fast kick cannot leave the cloth inside.
+  const outward = rest.map((p) => new THREE.Vector3(p.x, 0, p.z).normalize()), facing = rest.map(() => new THREE.Vector3());
   let owed = 0, started = false;
 
   function step() {
@@ -57,11 +59,20 @@ export function createCloth(root, joints, { joint, columns, rows, place, colour,
         if (a < columns) points[b].sub(gap); // the top row is sewn on and cannot move
         else { points[a].addScaledVector(gap, 0.5); points[b].addScaledVector(gap, -0.5); }
       }
-      for (const { from, line, long, thick: near, end } of solid) for (let i = columns; i < count; i++) {
+      for (const { from, line, long, thick: near, end, leg } of solid) for (let i = columns; i < count; i++) {
         gap.subVectors(points[i], from);
         const t = Math.min(Math.max(gap.dot(line) / long, 0), 1);
         gap.addScaledVector(line, -t);
         const far = gap.length(), thick = near + (end - near) * t;
+        if (leg) {
+          const depth = gap.dot(facing[i]), beside = far * far - depth * depth; // depth below 0 = on the wrong side of the leg
+          if (depth < -0.02 && beside < thick * thick * 0.8) {
+            const back = Math.sqrt(thick * thick - beside) - depth;
+            points[i].addScaledVector(facing[i], back);
+            old[i].addScaledVector(facing[i], back); // moved, not thrown
+            continue;
+          }
+        }
         if (far < thick && far > 1e-6) points[i].addScaledVector(gap, (thick - far) / far);
       }
     }
@@ -71,6 +82,7 @@ export function createCloth(root, joints, { joint, columns, rows, place, colour,
   return {
     update(delta) {
       const seat = joints[joint].matrixWorld;
+      outward.forEach((way, i) => facing[i].copy(way).transformDirection(seat));
       rest.forEach((p, i) => aim[i].copy(p).applyMatrix4(seat));
       // After a jump in place, such as a new round, start again from the resting shape.
       if (!started || aim[0].distanceTo(points[0]) > 0.5) { aim.forEach((p, i) => { points[i].copy(p); old[i].copy(p); }); started = true; }

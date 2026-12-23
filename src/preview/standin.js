@@ -4,6 +4,12 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { dressFighter } from '../characters/body.js';
+import { falls } from '../characters/falls.js';
+import { lowMoves } from '../characters/low.js';
+import { MOVES as RULES } from '../rules/moves.js';
+import { FIGHT_MOVES } from '../characters/fight-moves.js';
+import { weaponMoves } from '../characters/weapon-moves.js';
+import { bodyMoves } from '../characters/motion.js';
 import { KICKS, makeKickClip } from './kicks.js';
 import { PUNCHES, makePunchClip } from './punches.js';
 
@@ -14,23 +20,13 @@ const GUARD = {
   x: 0, hips: 0, spine: -10, twist: 25, head: 6,
   armF: 48, foreF: 88, armB: 22, foreB: 118,
   thighF: 30, shinF: -30, footF: 0, thighB: -16, shinB: -19, footB: -14,
+  turn: 0, lift: 0,           // turn: spins the whole body; lift: metres above the ground
+  headTurn: 0, inward: 12,    // headTurn: looks sideways; inward: how far the arms close towards the middle
 };
 const pose = (changes) => ({ ...GUARD, ...changes });
 
-// Each entry is [time in seconds, pose].
+// Standing, walking and being hit are in src/characters/motion.js. Each entry is [time in seconds, pose].
 const MOVES = {
-  idle: { loop: true, keys: [
-    [0, GUARD],
-    [0.45, pose({ spine: -13, armF: 52, foreF: 84, armB: 26, thighF: 35, shinF: -40, thighB: -13, shinB: -36 })],
-    [0.9, GUARD],
-  ] },
-  walk: { loop: true, keys: [
-    [0, pose({ thighF: 30, shinF: -8, footF: 8, thighB: -24, shinB: -14, footB: -22 })],
-    [0.2, pose({ thighF: 6, shinF: -10, thighB: 14, shinB: -58, footB: -12, armF: 44 })],
-    [0.4, pose({ thighF: -24, shinF: -14, footF: -22, thighB: 30, shinB: -8, footB: 8 })],
-    [0.6, pose({ thighF: 14, shinF: -58, footF: -12, thighB: 6, shinB: -10, armF: 52 })],
-    [0.8, pose({ thighF: 30, shinF: -8, footF: 8, thighB: -24, shinB: -14, footB: -22 })],
-  ] },
   punch: { loop: false, keys: [
     [0, GUARD],
     [0.12, pose({ x: -0.04, spine: -2, twist: 45, armB: -28, foreB: 125, thighB: -10, shinB: -40 })],
@@ -38,7 +34,7 @@ const MOVES = {
     [0.28, pose({ x: 0.15, spine: -25, twist: -54, head: 16, armB: 113, foreB: 0, armF: 30, foreF: 120, thighF: 43, shinF: -43, thighB: -37, shinB: -6, footB: -28 })],
     [0.55, GUARD],
   ] },
-  fall: { loop: false, keys: [
+  fall: { loop: false, flow: true, keys: [
     [0, GUARD],
     [0.1, pose({ x: -0.08, spine: 16, head: 26, armF: 70, foreF: 40, armB: 60, foreB: 40 })],
     [0.35, pose({ x: -0.4, hips: 38, spine: 12, head: 10, armF: 100, foreF: 20, armB: 85, foreB: 25, thighF: 42, shinF: -40, thighB: 12, shinB: -50, footF: 20, footB: 10 })],
@@ -61,24 +57,12 @@ const MOVEMENT = {
     [0.65, pose({ spine: -16, armF: 58, armB: 30, thighF: 66, shinF: -78, footF: -18, thighB: 14, shinB: -76, footB: -44 })],
     [1, pose({ spine: -10, thighF: 32, shinF: -34, footF: -6, thighB: -14, shinB: -24, footB: -22 })],
   ] },
-  // Being hit: 0 = the moment of the hit, 1 = recovered.
-  hurtHead: { loop: false, keys: [
-    [0, GUARD],
-    [0.16, pose({ x: -0.05, spine: 14, head: 34, twist: 48, armF: 30, foreF: 62, armB: 4, foreB: 84, thighF: 34, shinF: -22, thighB: -14, shinB: -34, footB: -14 })],
-    [0.45, pose({ x: -0.05, spine: 9, head: 22, twist: 42, armF: 34, foreF: 70, armB: 8, foreB: 92, thighF: 34, shinF: -26, thighB: -15, shinB: -32, footB: -14 })],
-    [1, GUARD],
-  ] },
-  hurtBody: { loop: false, keys: [
-    [0, GUARD],
-    [0.18, pose({ x: -0.1, spine: -44, head: -14, twist: 10, armF: 44, foreF: 74, armB: 40, foreB: 82, thighF: 48, shinF: -50, thighB: 2, shinB: -52, footB: -22 })],
-    [0.5, pose({ x: -0.08, spine: -38, head: -8, twist: 14, armF: 46, foreF: 78, armB: 38, foreB: 90, thighF: 45, shinF: -48, thighB: -2, shinB: -46, footB: -20 })],
-    [1, GUARD],
-  ] },
-  hurtLeg: { loop: false, keys: [
-    [0, GUARD],
-    [0.2, pose({ spine: -24, head: 4, twist: 8, armF: 34, foreF: 70, armB: 18, foreB: 96, thighF: 54, shinF: -88, footF: -14, thighB: 2, shinB: -62, footB: -24 })],
-    [0.5, pose({ spine: -20, head: 6, twist: 14, armF: 40, foreF: 78, armB: 20, foreB: 106, thighF: 46, shinF: -68, footF: -8, thighB: -4, shinB: -50, footB: -20 })],
-    [1, GUARD],
+  // Low and quick. The game spreads the legs and leans the body towards the side he jumps to.
+  sideJump: { loop: false, float: true, keys: [
+    [0, pose({ spine: -14, armF: 40, foreF: 78, armB: 6, foreB: 96, thighF: 26, shinF: -20, footF: -26, thighB: -4, shinB: -22, footB: -36 })],
+    [0.35, pose({ spine: -20, armF: 58, foreF: 70, armB: 34, foreB: 96, thighF: 44, shinF: -62, footF: -20, thighB: 18, shinB: -62, footB: -36 })],
+    [0.7, pose({ spine: -18, armF: 52, foreF: 78, armB: 28, foreB: 106, thighF: 38, shinF: -46, footF: -10, thighB: 4, shinB: -40, footB: -26 })],
+    [1, pose({ spine: -22, armF: 38, foreF: 84, armB: 14, foreB: 108, thighF: 36, shinF: -46, footF: 0, thighB: -4, shinB: -42, footB: -22 })],
   ] },
 };
 
@@ -89,6 +73,8 @@ for (const [name, block, hit] of [
   ['blockHigh', HIGH_BLOCK, { x: -0.09, spine: 4, head: -4, armF: 68, foreF: 116, armB: 58, foreB: 124 }],
   ['blockLow', LOW_BLOCK, { x: -0.06, spine: -18, armF: 22, foreF: 40, armB: 28, foreB: 72 }],
 ]) MOVEMENT[name] = { loop: false, keys: [[0, block], [0.25, { ...block, ...hit }], [1, block]] };
+
+Object.assign(MOVEMENT, lowMoves(pose), falls(pose)); // crawling, rolling and being knocked out
 
 const PARENT = {
   hips: null, spine: 'hips', head: 'spine', armF: 'spine', armB: 'spine', foreF: 'armF', foreB: 'armB',
@@ -212,6 +198,18 @@ function poseAt(keys, time) {
   return Object.fromEntries(Object.keys(GUARD).map((k) => [k, a[k] + (b[k] - a[k]) * mix]));
 }
 
+// The same, but it flows through the keys without slowing down at each one, for a body that is thrown.
+// It never goes beyond the keys on either side.
+function flowAt(keys, time) {
+  let i = 0;
+  while (i < keys.length - 2 && time > keys[i + 1][0]) i++;
+  const slope = (k, n) => (n < 0 || n > keys.length - 2 ? 0 : (keys[n + 1][1][k] - keys[n][1][k]) / (keys[n + 1][0] - keys[n][0]));
+  const speed = (k, n) => { const a = slope(k, n - 1), b = slope(k, n); return a * b <= 0 ? 0 : (2 * a * b) / (a + b); };
+  const [t0, a] = keys[i], [t1, b] = keys[i + 1], long = t1 - t0, t = THREE.MathUtils.clamp((time - t0) / long, 0, 1);
+  return Object.fromEntries(Object.keys(GUARD).map((k) => [k,
+    a[k] * (1 + 2 * t) * (1 - t) ** 2 + b[k] * t * t * (3 - 2 * t) + long * (speed(k, i) * t * (1 - t) ** 2 - speed(k, i + 1) * t * t * (1 - t))]));
+}
+
 // Joint turns in radians. Foot angles are measured from the ground, so convert them.
 function turnsFor(p) {
   const turns = Object.fromEntries(JOINTS.map((j) => [j, rad(p[j])]));
@@ -241,20 +239,20 @@ function lowestPoint(turns) {
 const UP = new THREE.Vector3(0, 1, 0), OUT = new THREE.Vector3(0, 0, 1);
 const SPIN = new THREE.Quaternion(), LEAN = new THREE.Quaternion();
 
-function makeClip(name, { keys, float }) {
-  const length = keys.at(-1)[0];
+// A move is a list of keys, or at(time) -> pose with a length. rest: put the lowest part of the body on the floor, instead of using the height of the pose.
+function makeClip(name, { keys, float, flow, at, rest = !at, length = keys.at(-1)[0] }) {
   const steps = Math.round(length * 60);
   const times = Array.from({ length: steps + 1 }, (_, i) => (i / steps) * length);
   const positions = [];
   const standing = -lowestPoint(turnsFor(GUARD));
   const spins = Object.fromEntries(JOINTS.map((j) => [j, []]));
   for (const time of times) {
-    const p = poseAt(keys, time);
+    const p = at ? at(time) : (flow ? flowAt : poseAt)(keys, time);
     const turns = turnsFor(p);
-    positions.push(p.x, float ? standing : -lowestPoint(turns), 0);
+    positions.push(p.x, (float ? standing : rest ? -lowestPoint(turns) : p.height) + p.lift, 0);
     // Shoulders twist; the arms and head turn back by the same amount, so punches still aim forward.
-    const twist = rad(p.twist), inward = rad(12);
-    const sideways = { spine: twist, head: -twist, armF: inward - twist, armB: -inward - twist };
+    const twist = rad(p.twist), inward = rad(p.inward);
+    const sideways = { hips: rad(p.turn), spine: twist, head: rad(p.headTurn) - twist, armF: inward - twist, armB: -inward - twist };
     for (const j of JOINTS) {
       SPIN.setFromAxisAngle(UP, sideways[j] ?? 0).multiply(LEAN.setFromAxisAngle(OUT, turns[j]));
       spins[j].push(...SPIN.toArray());
@@ -276,8 +274,9 @@ export function createStandin(materials, look) {
     joints[j].position.set(...OFFSET[j]);
     (joints[PARENT[j]] ?? root).add(joints[j]);
   }
+  let weapon = null;
   let update = () => {}; // moves the loose cloth; call it after the pose has changed
-  if (look) ({ update } = dressFighter(root, joints, look, materials));
+  if (look) ({ update, weapon } = dressFighter(root, joints, look, materials));
   else {
     buildBody(joints, materials);
     Object.values(joints).forEach(joinPieces);
@@ -287,10 +286,18 @@ export function createStandin(materials, look) {
   // Markers on the fists and toes, so power mode knows where to draw trails.
   const tip = (joint, x, y) => { const mark = new THREE.Object3D(); mark.position.set(x, y, 0); joints[joint].add(mark); return mark; };
   const tips = [tip('foreF', 0, -FORE), tip('foreB', 0, -FORE), tip('footF', FOOT, 0), tip('footB', FOOT, 0)];
-  const moves = Object.entries(MOVES).map(([name, move]) => ({ name, loop: move.loop, clip: makeClip(name, move) }));
-  for (const [name, move] of Object.entries(MOVEMENT)) moves.push({ name, group: 'movement', loop: false, clip: makeClip(name, move) });
+  const { idle, walk, start, win, ...hits } = bodyMoves(pose, look?.motion);
+  const shown = Object.entries({ idle, walk, start, win, ...MOVES }).filter(([, move]) => move);
+  const moves = shown.map(([name, move]) => ({ name, loop: move.loop, clip: makeClip(name, move) }));
+  for (const [name, move] of Object.entries({ ...MOVEMENT, ...hits })) moves.push({ name, group: hits[name] ? 'hits' : 'movement', loop: false, clip: makeClip(name, move) });
   const rig = { GUARD, OFFSET, THIGH, SHIN, UPPER, FORE, FOOT, GROUND: { hipHeight: -lowestPoint(turnsFor(GUARD)), ankle: 0.065 } };
-  for (const punch of PUNCHES) moves.push({ name: punch.name, group: 'punches', level: 'Punch', loop: false, clip: makePunchClip(punch, rig) });
-  for (const kick of KICKS) moves.push({ name: kick.name, group: 'kicks', level: kick.level, loop: false, clip: makeKickClip(kick, rig) });
-  return { root, moves, tips, update, joints: Object.values(joints) };
+  const own = FIGHT_MOVES[look?.style]; // some fighters have their own punches and kicks
+  for (const punch of own?.strikes ?? PUNCHES) moves.push({ name: punch.name, group: 'punches', level: 'Punch', loop: false, clip: makePunchClip(punch, rig) });
+  if (look?.weapon) for (const move of weaponMoves(look.weapon, look.style)) moves.push({ name: move.name, group: 'weapon', loop: false, clip: makePunchClip(move, rig) });
+  for (const { animation, start, scene } of Object.values(RULES)) { // the scene after a weapon strike goes on where that strike ended
+    const [first, then] = [animation, scene?.animation].map((name) => moves.find((m) => m.name === name)?.clip.weapon);
+    if (then?.out === 0) Object.assign(then, { prior: first, priorTime: start / 60 });
+  }
+  for (const kick of own?.kicks ?? KICKS) moves.push({ name: kick.name, group: 'kicks', level: kick.level, loop: false, clip: makeKickClip(kick, rig) });
+  return { root, moves, tips, update, weapon, joints: Object.values(joints) };
 }

@@ -1,6 +1,6 @@
-// Turns the free MakeHuman body (CC0, in assets/human) into the two small body files the game uses.
+// Turns the free MakeHuman body (CC0, in assets/human) into the small body files the game uses.
 // Run again after changing a recipe:  node tools/bake-human.mjs
-// It shapes the man, closes his fists, and moves each body part onto our own skeleton, so every move still fits.
+// It shapes the person, closes his fists, and moves each body part onto our own skeleton, so every move still fits.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import * as THREE from 'three';
 import { RIG } from '../src/preview/standin.js';
@@ -15,6 +15,16 @@ const RECIPES = {
     'nose-hump-incr': 0.4, 'nose-point-down': 0.3, 'chin-prominent-incr': 0.3, 'head-oval': 0.4 },
   viking: { 'caucasian-male-young': 1, 'universal-male-young-maxmuscle-averageweight': 0.45, 'universal-male-young-maxmuscle-maxweight': 0.5,
     'head-square': 0.6, 'chin-width-incr': 0.6, 'nose-scale-horiz-incr': 0.5, 'eyebrows-trans-forward': 0.6, 'eyebrows-angle-down': 0.5, 'head-age-incr': 0.5 },
+  samurai: { 'asian-male-young': 1, 'universal-male-young-maxmuscle-averageweight': 0.3, 'universal-male-young-averagemuscle-averageweight': 0.6,
+    'head-oval': 0.5, 'chin-prominent-incr': 0.35, 'eyebrows-angle-down': 0.55, 'eyebrows-trans-forward': 0.25, 'head-age-incr': 0.25 },
+  archer: { 'asian-male-young': 1, 'universal-male-young-maxmuscle-averageweight': 0.4, 'universal-male-young-averagemuscle-maxweight': 0.35,
+    'head-square': 0.45, 'chin-width-incr': 0.4, 'nose-scale-horiz-incr': 0.35, 'nose-hump-incr': 0.25, 'head-age-incr': 0.65 },
+  spartan: { 'caucasian-male-young': 1, 'universal-male-young-maxmuscle-averageweight': 0.85, 'universal-male-young-maxmuscle-maxweight': 0.15,
+    'head-square': 0.3, 'chin-width-incr': 0.4, 'eyebrows-trans-forward': 0.7, 'eyebrows-angle-down': 0.7, 'head-age-incr': 0.7 },
+  jaguar: { 'asian-male-young': 0.6, 'caucasian-male-young': 0.25, 'african-male-young': 0.15, 'universal-male-young-maxmuscle-averageweight': 0.7, 'universal-male-young-maxmuscle-maxweight': 0.2,
+    'nose-hump-incr': 0.6, 'nose-scale-horiz-incr': 0.4, 'nose-point-down': 0.3, 'chin-width-incr': 0.3, 'eyebrows-angle-down': 0.6 },
+  mirror: { 'asian-female-young': 1, 'universal-female-young-maxmuscle-averageweight': 0.4, 'universal-female-young-averagemuscle-averageweight': 0.6,
+    'head-oval': 0.45, 'eyebrows-angle-down': 0.25 },
 };
 
 // ---- the original files

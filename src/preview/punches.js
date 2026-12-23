@@ -85,6 +85,9 @@ function solveArm(shoulder, fist, pole, UPPER, FORE) {
   return { upper: facing(upper), fore: facing(fore) };
 }
 
+// Weapon moves use the same way of posing; what their extra numbers mean is in src/characters/weapon-moves.js.
+// The clip of a weapon move also gets a list of where the weapon is (clip.weapon), because it is not a part of the skeleton.
+const FINE = 180; // how many times a second that is written down
 export function makePunchClip(punch, { GUARD, OFFSET, THIGH, SHIN, UPPER, FORE, FOOT, GROUND }) {
   const LEG = THIGH + SHIN, SIDES = ['F', 'B'];
   const at = (joint) => V(...OFFSET[joint]);
@@ -108,8 +111,10 @@ export function makePunchClip(punch, { GUARD, OFFSET, THIGH, SHIN, UPPER, FORE, 
   const base = {
     yaw: 0, twist: GUARD.twist, lean: 0, tilt: 0, px: 0, drop: 0, toeF: 0, toeB: 0, heelF: -GUARD.footF, heelB: -GUARD.footB,
     F: stance.hands.F.fist, B: stance.hands.B.fist, elbowF: stance.hands.F.elbow, elbowB: stance.hands.B.elbow,
+    turn: 0, lift: 0, tuck: 0, stepF: 0, stepB: 0, both: 0, pull: 0, nod: 0, D: [0.5, 0.86, 0], E: [0.86, -0.5, 0], D2: [0.5, 0.86, 0], E2: [0.86, -0.5, 0],
   };
-  const poses = [[0, base], ...punch.keys.map(([t, change]) => [t, { ...base, ...change }])];
+  const keys = punch.keys[0][0] === 0 ? punch.keys : [[0, {}], ...punch.keys];
+  const poses = keys.map(([t, change]) => [t, { ...base, ...change }]);
   const times = poses.map(([t]) => t);
   // One smooth curve for every number; places and directions have three each.
   const track = (pick) => curve(times, poses.map(([, p]) => pick(p)));
@@ -122,20 +127,20 @@ export function makePunchClip(punch, { GUARD, OFFSET, THIGH, SHIN, UPPER, FORE, 
   const length = times.at(-1), steps = Math.round(length * 60);
   const clock = Array.from({ length: steps + 1 }, (_, i) => (i / steps) * length);
   const positions = [], spins = {};
-  for (const time of clock) {
+  function figure(time) {
     const p = Object.fromEntries(Object.entries(read).map(([k, value]) => [k, value(time)]));
     const world = {}, ankles = {};
     world.hips = about(Y, p.yaw);
-    const hips = V(p.px, GROUND.hipHeight - p.drop);
+    const hips = V(p.px, GROUND.hipHeight - p.drop + p.lift);
     for (const s of SIDES) {
       world['foot' + s] = about(Y, p['toe' + s]).multiply(about(Z, -p['heel' + s]));
       ankles[s] = stance.feet[s].clone().sub(ball.clone().applyQuaternion(world['foot' + s]));
+      ankles[s].x += p['step' + s]; ankles[s].y += p.lift + p.tuck;
       // Sink a little if a leg would have to stretch longer than it is.
       const hip = at('thigh' + s).applyQuaternion(world.hips);
       const gap = Math.hypot(ankles[s].x - hips.x - hip.x, ankles[s].z - hip.z);
       hips.y = Math.min(hips.y, ankles[s].y - hip.y + Math.sqrt(Math.max((LEG * 0.995) ** 2 - gap ** 2, 0.01)));
     }
-    positions.push(...hips.toArray());
     for (const s of SIDES) {
       const hip = at('thigh' + s).applyQuaternion(world.hips).add(hips);
       const knee = X.clone().applyQuaternion(about(Y, p['toe' + s]));
@@ -145,11 +150,22 @@ export function makePunchClip(punch, { GUARD, OFFSET, THIGH, SHIN, UPPER, FORE, 
     const bow = about(Z, p.lean).multiply(about(X, p.tilt));
     world.spine = bow.clone().multiply(about(Y, p.yaw + p.twist)).multiply(about(Z, GUARD.spine));
     world.head = guardHead.clone().premultiply(Q().slerp(bow, 0.5)); // eyes stay on the target
-    const neck = at('head').applyQuaternion(world.spine);
+    if (p.nod) world.head.premultiply(about(Z, p.nod));
+    const neck = at('head').applyQuaternion(world.spine), whole = about(Y, p.turn);
+    if (p.both) p.B = p.F.clone().addScaledVector(p.D.clone().normalize(), -p.both);
+    const grips = {};
     for (const s of SIDES) {
       const arm = solveArm(at('arm' + s).applyQuaternion(world.spine), p[s].add(neck), p['elbow' + s], UPPER, FORE);
       world['arm' + s] = arm.upper; world['fore' + s] = arm.fore;
+      grips[s] = at('arm' + s).applyQuaternion(world.spine).add(V(0, -UPPER).applyQuaternion(arm.upper)).add(V(0, -FORE - 0.03).applyQuaternion(arm.fore))
+        .add(at('spine').applyQuaternion(world.hips)).applyQuaternion(whole).add(hips);
     }
+    if (p.turn) for (const joint of Object.keys(world)) world[joint].premultiply(whole);
+    return { p, world, hips, grips, whole };
+  }
+  for (const time of clock) {
+    const { world, hips } = figure(time);
+    positions.push(...hips.toArray());
     const parents = { spine: 'hips', head: 'spine' };
     for (const s of SIDES) Object.assign(parents, { ['arm' + s]: 'spine', ['fore' + s]: 'arm' + s, ['thigh' + s]: 'hips', ['shin' + s]: 'thigh' + s, ['foot' + s]: 'shin' + s });
     for (const joint of Object.keys(world)) {
@@ -157,8 +173,24 @@ export function makePunchClip(punch, { GUARD, OFFSET, THIGH, SHIN, UPPER, FORE, 
       (spins[joint] ??= []).push(...spin.toArray());
     }
   }
-  return new THREE.AnimationClip(punch.name, length, [
+  const clip = new THREE.AnimationClip(punch.name, length, [
     new THREE.VectorKeyframeTrack('hips.position', clock, positions),
     ...Object.entries(spins).map(([joint, values]) => new THREE.QuaternionKeyframeTrack(`${joint}.quaternion`, clock, values)),
   ]);
+  if (punch.out === undefined) return clip;
+  // y points along the weapon and x to its edge.
+  const list = { rate: FINE, length, out: punch.out, in: punch.in, calm: punch.calm, shots: punch.shots, pull: [], F: { grip: [], spin: [] }, B: { grip: [], spin: [] } };
+  for (let i = 0; i <= Math.round(length * FINE); i++) {
+    const { p, grips, whole } = figure(i / FINE);
+    list.pull.push(p.pull);
+    for (const [s, along, edge] of [['F', p.D, p.E], ['B', p.D2, p.E2]]) {
+      const y = along.normalize(), x = edge.addScaledVector(y, -edge.dot(y));
+      if (x.lengthSq() < 1e-4) x.set(y.y, -y.x, 0);
+      x.normalize();
+      list[s].grip.push(grips[s]);
+      list[s].spin.push(whole.clone().multiply(Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, x.clone().cross(y)))));
+    }
+  }
+  clip.weapon = list;
+  return clip;
 }

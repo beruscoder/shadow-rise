@@ -31,7 +31,7 @@ export function createPower(scene) {
   light.color = glow.colour.value;
   scene.add(sparks, light);
 
-  let next = 0, owed = 0, clock = 0, on = false, joints = [], tips = [], shine = glow.power;
+  let next = 0, owed = 0, clock = 0, on = false, strong = 1, joints = [], tips = [], shine = glow.power;
   const at = new THREE.Vector3(), middle = new THREE.Vector3();
   const spread = (amount) => (Math.random() - 0.5) * 2 * amount;
 
@@ -43,14 +43,14 @@ export function createPower(scene) {
   }
 
   return {
-    toggle(value) { on = value; },
+    toggle(value, strength = 1) { on = value; strong = strength; }, // strength: 1 = full power, less = a calmer glow and fewer sparks
     resize(pixels, fov) { screen.value = pixels / (2 * Math.tan(THREE.MathUtils.degToRad(fov / 2))); },
     // joints: places the aura rises from. tips: fists and feet that leave trails.
     // power: which fighter's glow to light up.
     follow(newJoints, newTips, power = glow.power) { if (power !== shine) shine.value = 0; shine = power; joints = newJoints; tips = newTips.map((bone) => ({ bone, last: null })); },
     update(delta) {
       clock += delta;
-      shine.value = THREE.MathUtils.damp(shine.value, on ? 1 : 0, 6, delta);
+      shine.value = THREE.MathUtils.damp(shine.value, on ? strong : 0, 6, delta);
       scene.backgroundIntensity = 1 - 0.6 * shine.value;
       const flicker = 0.85 + 0.1 * Math.sin(clock * 23) + 0.05 * Math.sin(clock * 61);
       if (delta > 0) {
@@ -58,7 +58,7 @@ export function createPower(scene) {
         for (const joint of joints) middle.add(joint.getWorldPosition(at));
         light.position.copy(middle).divideScalar(joints.length || 1);
         light.position.z += 0.5;
-        if (on) for (owed += delta * settings.auraSparks; owed >= 1; owed--) {
+        if (on) for (owed += delta * settings.auraSparks * strong; owed >= 1; owed--) {
           spark(joints[Math.floor(Math.random() * joints.length)].getWorldPosition(at), 0.12, 0.9, 0.8, 0.09);
         }
         for (const tip of tips) {

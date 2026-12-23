@@ -22,9 +22,41 @@ function beard(p, { mouth }) {
 
 export const king = {
   name: 'You',
+  power: { name: 'Monsoon Blade', colour: 0xff6a1a }, // his energy move, and the colour it glows in
+  boost: 0x1fd8cc, // the glow of the booster: teal, like his coat
+  style: 'king', spirit: 'elephant', // the animal that comes when he knocks someone out, see spirits.js
+  weapon: { style: 'sabre', right: 'sabre', home: { side: 'R', points: [-0.93, -0.36, 0] } }, // see weapon-moves.js and weapons.js
   man,
   size: 1,
   colours: { skin: 0x9a6442, warm: 0xa65a3c, lips: 0x7a3f35, hair: 0x120c0b, iris: 0x3a1f10, coat: 0x1d5553, trim: 0xb98a35, cloth: 0x8e1b2a, metal: 0xd6a03c, pearl: 0xe9dcc2, trousers: 0x5e1722 },
+
+  // Upright, light and proud. See motion.js for what the numbers mean.
+  motion: {
+    idle: { breath: 1.45, heave: 2.6, sway: 0.022, low: 0.012, bounce: 0.014, pose: { spine: -6, head: 3, armF: 46, foreF: 84, armB: 24, foreB: 112 } },
+    walk: { stride: 1.4, height: 0.822, bob: 0.012, swing: 7, lift: 0.09, pose: { spine: -7, head: 3 } },
+    start: (stand) => { // fists together, a bow of the head, then ready
+      const greet = { twist: 0, spine: 2, armF: 22, foreF: 94, armB: 22, foreB: 94, inward: 30 };
+      return [
+        [0, stand(-0.03, 0.005, { ...greet, head: 2, armF: 12, foreF: 60, armB: 12, foreB: 60, inward: 18 })],
+        [0.3, stand(-0.03, 0.005, { ...greet, head: 4 })],
+        [0.62, stand(-0.02, 0.02, { ...greet, spine: -16, head: -20 })],
+        [0.85, stand(-0.02, 0.02, { ...greet, spine: -15, head: -18 })],
+        [1.1, stand(-0.02, 0.01, { ...greet, spine: 1, head: 4 })],
+        [1.45, stand(0, 0.012, { spine: -6, head: 3 })],
+      ];
+    },
+    win: (stand) => { // one fist to the sky, the other on his hip. The last 2 seconds repeat
+      const proud = { twist: -8, spine: 4, head: 14, armF: -30, foreF: 78, armB: 172, foreB: 8, inward: 4 };
+      return [
+        [0, stand(0, 0.01, {})],
+        [0.3, stand(0, 0.05, { twist: 20, spine: -16, head: -6, armF: 10, foreF: 80, armB: 40, foreB: 120 })],
+        [0.62, stand(-0.02, 0.004, { ...proud, spine: 8, head: 20 })],
+        [0.9, stand(-0.02, 0.006, proud)],
+        [1.9, stand(-0.01, 0.012, { ...proud, spine: 1, armB: 167, foreB: 14, head: 11 })],
+        [2.9, stand(-0.02, 0.006, proud)],
+      ];
+    },
+  },
 
   hairiness: (p, face) => Math.max(beard(p, face) * 0.85, 0.9 * soft(0.16, 0.18, p.y) * (1 - soft(0.02, 0.05, p.x)), 0.85 * (1 - soft(0.03, 0.055, p.x)) * soft(0.04, 0.09, p.y) * (1 - soft(0.076, 0.081, Math.abs(p.z)))),
   bare: (joint, p) => joint === 'head' || (joint.startsWith('fore') && p.y < -0.17) || (joint === 'spine' && p.y > 0.4),
@@ -104,10 +136,10 @@ export const king = {
       add('foot' + s, 'cloth', SHOE([stick([0.175, -0.044, 0.004], [0.212, -0.032, 0.004], 0.016, 0.01), stick([0.212, -0.032, 0.004], [0.212, -0.004, 0.004], 0.01, 0.006)]));
       add('foot' + s, 'metal', band('shin' + s, 0.075, { like: -0.38, out: 0.012, thick: 0.004 }));
     }
-    // The sword stays in its curved case for now.
+    // The sword in its curved case. The hilt goes with the hand when he draws it.
     const box = [[-0.52, -0.24, 0.13], [0.24, 0.14, 0.27]];
     add('hips', 'cloth', clay([stick([0.05, 0.03, 0.21], [-0.16, -0.075, 0.22], 0.015), stick([-0.16, -0.075, 0.22], [-0.34, -0.12, 0.225], 0.014), stick([-0.34, -0.12, 0.225], [-0.47, -0.108, 0.23], 0.013, 0.008)], box, { cell: 0.009 }));
-    add('hips', 'metal', clay([stick([0.06, 0.035, 0.21], [0.15, 0.08, 0.21], 0.01, 0.011), stick([0.045, 0.075, 0.21], [0.09, -0.005, 0.21], 0.007), egg([0.158, 0.084, 0.21], [0.011, 0.022, 0.022])], box, { cell: 0.0065, blend: 0.008 }));
+    add('weapon', 'metal', clay([stick([0.06, 0.035, 0.21], [0.15, 0.08, 0.21], 0.01, 0.011), stick([0.045, 0.075, 0.21], [0.09, -0.005, 0.21], 0.007), egg([0.158, 0.084, 0.21], [0.011, 0.022, 0.022])], box, { cell: 0.0065, blend: 0.008 }));
   },
 
   cloths: [

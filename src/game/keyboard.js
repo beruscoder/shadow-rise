@@ -1,9 +1,9 @@
-// Turns key presses into the { left, right, up, down, punch, kick, special, block } inputs that the fight rules understand.
+// Turns key presses into the { left, right, inside, outside, jump, crouch, punch, kick, special, block, dodge, boost } inputs that the fight rules understand.
 // Change the letters here to use other keys. Names are key positions, so they work on any layout.
 const KEYS = {
-  KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down',
-  KeyJ: 'punch', KeyK: 'kick', KeyI: 'special', KeyL: 'block',
-  ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down',
+  KeyA: 'left', KeyD: 'right', KeyW: 'inside', KeyS: 'outside', Space: 'jump', KeyC: 'crouch',
+  KeyJ: 'punch', KeyK: 'kick', KeyI: 'special', KeyL: 'block', ShiftLeft: 'dodge', ShiftRight: 'dodge', KeyU: 'boost',
+  ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'inside', ArrowDown: 'outside',
 };
 
 export function createKeyboard() {

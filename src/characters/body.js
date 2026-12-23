@@ -1,6 +1,7 @@
 // Builds a dressed fighter on the skeleton from standin.js. The body is a real human shape (see tools/bake-human.mjs).
 // Every fighter has the same skeleton, so every punch and kick fits everyone.
-// A look (king.js, viking.js) decides the man, the clothes, the hair and the colours.
+// A look (king.js, viking.js, samurai.js and the others) decides the man, the clothes, the hair and the colours.
+import { createWeapon } from './weapons.js';
 import * as THREE from 'three';
 import { clay, egg, stick } from './sculpt.js';
 import { createCloth } from './cloth.js';
@@ -23,6 +24,33 @@ export const SHOE = (extra = [], wide = 1) => clay([
   egg([0.142, -0.043, 0.004], [0.056, 0.03, 0.046 * wide]),
   ...extra,
 ], [[-0.1, -0.08, -0.08], [0.28, 0.16, 0.08]], { cell: 0.011, blend: 0.025, cut: (x, y) => -0.064 - y });
+
+// For bare feet: a flat sole and four straps.
+export const SANDAL = {
+  sole() {
+    const sole = new THREE.Shape(); sole.moveTo(-0.082, 0); sole.bezierCurveTo(-0.085, 0.05, -0.02, 0.05, 0.05, 0.052); sole.bezierCurveTo(0.13, 0.066, 0.215, 0.054, 0.215, 0.004); sole.bezierCurveTo(0.215, -0.05, 0.13, -0.06, 0.05, -0.05); sole.bezierCurveTo(-0.02, -0.048, -0.085, -0.05, -0.082, 0);
+    return new THREE.ExtrudeGeometry(sole, { depth: 0.01, bevelSize: 0.002, bevelThickness: 0.002, bevelSegments: 1, curveSegments: 8 }).rotateX(-Math.PI / 2).translate(0, -0.063, 0);
+  },
+  straps: () => [
+    ...[[0.03, 0.048, 0.052], [0.075, 0.05, 0.036], [0.125, 0.052, 0.022]].map(([x, half, tall]) => new THREE.TorusGeometry(1, 0.1, 6, 20, Math.PI).scale(half, tall + 0.03, 0.055).rotateY(Math.PI / 2).translate(x, -0.056, 0)),
+    new THREE.TorusGeometry(0.05, 0.005, 6, 24).rotateX(Math.PI / 2 - 0.2).translate(-0.008, 0.03, 0),
+  ],
+};
+
+// A flat strip of cloth or leather that follows the chest. points: [height, sideways, forward (only where it leaves the chest)].
+export function ribbon(chest, points, wide, out) {
+  const line = new THREE.CatmullRomCurve3(points.map(([y, z, ahead]) => V(ahead ?? chest(y, z) + out, y, z))), N = 26, position = [], index = [];
+  for (let i = 0; i <= N; i++) {
+    const at = line.getPoint(i / N), way = line.getTangent(i / N), front = V(0.9, 0.25, Math.sign(at.z) * Math.min(Math.abs(at.z) * 7, 0.8)).normalize(), across = way.clone().cross(front).normalize();
+    for (const [a, b] of [[-1, -0.2], [-0.8, 1], [0.8, 1], [1, -0.2]]) position.push(...at.clone().addScaledVector(across, a * wide).addScaledVector(front, b * 0.005).toArray());
+    if (i) for (let k = 0; k < 3; k++) { const m = (i - 1) * 4 + k, n = i * 4 + k; index.push(m, n, n + 1, m, n + 1, m + 1, m, n + 1, n, m, m + 1, n + 1); }
+  }
+  const shape = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  shape.setIndex(index);
+  const single = shape.toNonIndexed();
+  single.computeVertexNormals();
+  return single;
+}
 
 // Many thin hairs. roots: [{ at, way, long, thick, bend, shade }], all measured from one joint. bend is how the tip is pulled.
 export function hairs(roots) {
@@ -159,6 +187,7 @@ export function dressFighter(root, joints, look, material) {
   // ---- clothes: the body's own outline, smoothed so the muscles do not show through, and pushed outwards
   const beside = Array.from({ length: count }, () => new Set());
   for (let i = 0; i < suitIndex.length; i += 3) for (let k = 0; k < 3; k++) { beside[suitIndex[i + k]].add(suitIndex[i + ((k + 1) % 3)]); beside[suitIndex[i + ((k + 1) % 3)]].add(suitIndex[i + k]); }
+  const layers = [];
   for (const { covers, loose, smooth = 2, folds = 0, colour } of look.clothes) {
     let at = spots.map((spot) => spot.clone());
     for (let round = 0; round < smooth; round++) at = at.map((spot, i) => (beside[i].size ? [...beside[i]].reduce((sum, n) => sum.add(at[n]), V()).divideScalar(beside[i].size).lerp(spot, 0.45) : spot));
@@ -169,7 +198,9 @@ export function dressFighter(root, joints, look, material) {
       const wave = folds * (Math.sin(y * 95 + x * 40 + z * 25) + 0.6 * Math.sin(y * 170 - z * 70)); // creases
       spot.addScaledVector(facing[i], (typeof loose === 'function' ? loose(main[i], local[i]) : loose) + wave);
     });
-    addLayer(suitIndex, at, normals(suitIndex, at), (v) => covers(main[v], local[v]), (v) => tint.copy(paint(colour(main[v], local[v]))).multiplyScalar(0.92 + 0.12 * uneven(v)));
+    const outside = normals(suitIndex, at);
+    layers.push({ covers, at, outside });
+    addLayer(suitIndex, at, outside, (v) => covers(main[v], local[v]), (v) => tint.copy(paint(colour(main[v], local[v]))).multiplyScalar(0.92 + 0.12 * uneven(v)));
   }
 
   // ---- hard pieces that follow one joint: turban, helmet, belts, hair
@@ -219,18 +250,30 @@ export function dressFighter(root, joints, look, material) {
     return most;
   }
 
+  // The points of one layer of clothes, to put spots or fur on: joint, at and way are measured from that joint; spot is the place in the whole body.
+  // A shape with userData.id = id bends together with the clothes there.
+  const layer = (n) => layers[n].at.flatMap((spot, i) => {
+    if (!beside[i].size || !layers[n].covers(main[i], local[i])) return [];
+    const inside = back[numberOf[main[i]]];
+    return [{ id: i, joint: main[i], spot, at: spot.clone().applyMatrix4(inside), way: layers[n].outside[i].clone().transformDirection(inside) }];
+  });
+
   const pieces = [];
   const add = (joint, colour, ...shapes) => shapes.forEach((shape) => pieces.push({ joint, colour, shape }));
   man.eyes.forEach(({ at, size }) => add('head', 'skin', eyeball(V(...at).sub(neck).toArray(), size, look.colours.iris)));
-  look.parts({ add, band, chest, face });
+  look.parts({ add, band, chest, face, layer });
+  const waiting = pieces.filter(({ joint }) => joint === 'weapon'); // the weapon at his belt can be taken out, so it is a shape of its own
   for (const { joint, colour, shape } of pieces) {
+    if (joint === 'weapon') continue;
     const geometry = shape.clone().applyMatrix4(joints[joint].matrixWorld);
-    const start = all.position.length / 3, { position, normal, shade, tint: own } = geometry.attributes, base = paint(colour);
+    const start = all.position.length / 3, { position, normal, shade, tint: own } = geometry.attributes, base = paint(colour), { id } = shape.userData;
+    const pull = id === undefined ? [[numberOf[joint], 0, 0, 0], [1, 0, 0, 0]] : [bones, weights].map((list) => Array.from(list.subarray(id * 4, id * 4 + 4)));
+    const sum = pull[1].reduce((a, b) => a + b);
     for (const value of position.array) all.position.push(value);
     for (const value of normal.array) all.normal.push(value);
     for (let i = 0; i < position.count; i++) {
       if (own) tint.fromBufferAttribute(own, i); else tint.copy(base).multiplyScalar(shade ? shade.getX(i) : 1);
-      all.color.push(tint.r, tint.g, tint.b); all.skinIndex.push(numberOf[joint], 0, 0, 0); all.skinWeight.push(1, 0, 0, 0);
+      all.color.push(tint.r, tint.g, tint.b); all.skinIndex.push(...pull[0]); all.skinWeight.push(...pull[1].map((w) => w / sum));
     }
     for (const i of geometry.index?.array ?? Array.from({ length: position.count }, (_, n) => n)) all.index.push(start + i);
   }
@@ -252,5 +295,5 @@ export function dressFighter(root, joints, look, material) {
   root.updateMatrixWorld(true);
 
   const cloths = look.cloths.map((plan) => createCloth(root, joints, plan, look.colours, material));
-  return { update: (delta) => { root.updateMatrixWorld(true); for (const cloth of cloths) cloth.update(delta); } };
+  return { weapon: createWeapon(root, joints, look, material, waiting), update: (delta) => { root.updateMatrixWorld(true); for (const cloth of cloths) cloth.update(delta); } };
 }

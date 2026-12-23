@@ -146,7 +146,8 @@ export function makeKickClip(kick, { GUARD, OFFSET, THIGH, SHIN, GROUND }) {
   const kickStart = reach(K);
   const elevation = THREE.MathUtils.radToDeg(Math.asin(kickStart.y / kickStart.length()));
   const base = {
-    yaw: 0, lean: 0, px: 0, toe: 0, face: 0, ankle: 0, air: 0, knee: [1, 0, 0],
+    yaw: 0, lean: 0, px: 0, toe: 0, face: 0, ankle: 0, air: 0, drop: 0, rise: 0, tuck: 0, turn: 0, // the last four are explained in src/characters/fight-moves.js
+    knee: [1, 0, 0],
     spine: GUARD.spine, twist: GUARD.twist, armF: GUARD.armF, foreF: GUARD.foreF, armB: GUARD.armB, foreB: GUARD.foreB,
     az: kickStart.x < 0 ? -180 : 0, el: elevation, r: kickStart.length() / LEG,
   };
@@ -172,10 +173,10 @@ export function makeKickClip(kick, { GUARD, OFFSET, THIGH, SHIN, GROUND }) {
     const standHip = hipOf(S).applyQuaternion(world.hips);
     const flatGap = Math.hypot(planted.x - p.px - standHip.x, planted.z - standHip.z);
     const stretch = reach(S).length();
-    const hips = V(p.px, planted.y + Math.sqrt(Math.max(stretch ** 2 - flatGap ** 2, 0.01)) - standHip.y);
+    const hips = V(p.px, planted.y + Math.sqrt(Math.max(stretch ** 2 - flatGap ** 2, 0.01)) - standHip.y - p.drop + p.rise);
     positions.push(...hips.toArray());
 
-    const standing = solveLeg(standHip.add(hips), planted, X.clone().applyQuaternion(about(Y, p.toe)), THIGH, SHIN);
+    const standing = solveLeg(standHip.add(hips), planted.clone().add(V(0, p.rise + p.tuck)), X.clone().applyQuaternion(about(Y, p.toe)), THIGH, SHIN);
     world['thigh' + S] = standing.thigh; world['shin' + S] = standing.shin;
     world['foot' + S] = about(Y, p.toe).multiply(stanceFoot(S));
 
@@ -192,7 +193,7 @@ export function makeKickClip(kick, { GUARD, OFFSET, THIGH, SHIN, GROUND }) {
     world.head = about(Y, p.face).premultiply(about(Z, p.lean * 0.5)).multiply(headInGuard);
 
     const inside = (child, parent) => { local[child] = world[parent].clone().invert().multiply(world[child]); };
-    local.hips = world.hips;
+    local.hips = p.turn ? about(Y, p.turn).multiply(world.hips) : world.hips;
     inside('spine', 'hips'); inside('head', 'spine');
     for (const leg of ['F', 'B']) { inside('thigh' + leg, 'hips'); inside('shin' + leg, 'thigh' + leg); inside('foot' + leg, 'shin' + leg); }
     local.armF = about(Y, 12 - p.twist).multiply(about(Z, p.armF));

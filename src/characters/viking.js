@@ -21,9 +21,47 @@ function beard(p, { mouth }) {
 
 export const viking = {
   name: 'The Gatekeeper',
+  power: { name: 'Winter Gate', colour: 0x3f9dff },
+  boost: 0x3f7dff, // the glow of the booster: blue, like his cloak
+  style: 'viking', // his own punches and kicks, see fight-moves.js
+  spirit: 'ice', // how his knockouts end, see endings.js
+  weapon: { style: 'heavy', right: 'axe', home: { side: 'R', points: [0.43, 0.9, 0] } },
   man,
   size: 1.05,
   colours: { skin: 0xb98468, warm: 0xb5614c, lips: 0x96584c, hair: 0x5c351b, iris: 0x4f7f9c, leather: 0x3f2a1f, strap: 0x23170f, wool: 0x2c4a78, trousers: 0x39332f, metal: 0x8d97a8, gold: 0xb98a3c, fur: 0x75665a, dark: 0x3d342d },
+
+  // Low, wide and heavy. See motion.js for what the numbers mean.
+  motion: {
+    idle: { breath: 1.9, heave: 4.2, sway: 0.034, low: 0.045, bounce: 0.02, pose: { spine: -17, head: 11, twist: 20, armF: 42, foreF: 80, armB: 16, foreB: 108 } },
+    walk: { stride: 1.5, height: 0.79, bob: 0.028, swing: 13, lift: 0.085, pose: { spine: -17, head: 10, armF: 42, foreF: 82, armB: 18, foreB: 110 } },
+    start: (stand) => { // beats his chest twice, then roars
+      const away = { twist: 6, spine: 4, head: 8, armF: 34, foreF: 80, armB: 4, foreB: 30, inward: 22 };
+      const beat = { twist: 14, spine: -4, head: 4, armF: -14, foreF: 122, armB: 4, foreB: 30, inward: 40 };
+      return [
+        [0, stand(-0.02, 0.02, { ...away, armF: 4, foreF: 30, inward: 0 })],
+        [0.24, stand(-0.02, 0.02, away)],
+        [0.36, stand(-0.02, 0.035, beat)],
+        [0.54, stand(-0.02, 0.02, away)],
+        [0.66, stand(-0.02, 0.035, beat)],
+        [0.95, stand(0.05, 0.06, { twist: 0, spine: -22, head: 30, armF: 12, foreF: 60, armB: 12, foreB: 60, inward: -46 })],
+        [1.18, stand(0.05, 0.065, { twist: 0, spine: -24, head: 32, armF: 14, foreF: 64, armB: 14, foreB: 64, inward: -50 })],
+        [1.45, stand(0, 0.045, { spine: -17, head: 11, twist: 20, armF: 42, foreF: 80, armB: 16, foreB: 108 })],
+      ];
+    },
+    win: (stand) => { // both arms up, roaring. The last 2 seconds repeat
+      const roar = { twist: 0, spine: 12, head: 24, armF: 142, foreF: 34, armB: 142, foreB: 34, inward: -32 };
+      return [
+        [0, stand(0, 0.04, {})],
+        [0.35, stand(0.02, 0.1, { twist: 0, spine: -34, head: -4, armF: 20, foreF: 100, armB: 20, foreB: 100 })],
+        [0.7, stand(-0.02, 0.01, roar)],
+        [0.9, stand(-0.02, 0.02, { ...roar, spine: 9, head: 20 })],
+        [1.4, stand(-0.02, 0.012, { ...roar, armF: 150, armB: 150, foreF: 22, foreB: 22 })],
+        [1.9, stand(-0.02, 0.03, { ...roar, spine: 6, armF: 132, armB: 132, foreF: 48, foreB: 48 })],
+        [2.4, stand(-0.02, 0.012, { ...roar, armF: 150, armB: 150, foreF: 22, foreB: 22 })],
+        [2.9, stand(-0.02, 0.02, { ...roar, spine: 9, head: 20 })],
+      ];
+    },
+  },
 
   hairiness: (p, face) => Math.max(beard(p, face) * 0.8, 0.8 * (1 - soft(0.0, 0.03, p.x)) * soft(0.02, 0.07, p.y)),
   bare: (joint, p) => joint === 'head' || joint.startsWith('arm') || joint.startsWith('fore') || (joint === 'spine' && p.y > 0.34),
@@ -109,11 +147,11 @@ export const viking = {
       }
       add('shin' + s, 'fur', hairs(boot));
     }
-    // The axe hangs from the belt for now.
+    // The axe hangs from the belt.
     const blade = new THREE.Shape([[-0.012, 0.03], [0.02, 0.028], [0.062, 0.06], [0.082, 0.03], [0.088, -0.02], [0.074, -0.075], [0.045, -0.035], [0.02, -0.012], [-0.012, -0.014]].map(([x, y]) => new THREE.Vector2(x, y)));
     const hang = (shape) => shape.rotateZ(-0.45).translate(0.075, 0.075, 0.222);
-    add('hips', 'strap', hang(new THREE.CylinderGeometry(0.0095, 0.0115, 0.5, 10).translate(0, -0.2, 0)));
-    add('hips', 'metal', hang(new THREE.ExtrudeGeometry(blade, { depth: 0.007, bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 1 }).translate(0, 0, -0.0035)));
+    add('weapon', 'strap', hang(new THREE.CylinderGeometry(0.0095, 0.0115, 0.5, 10).translate(0, -0.2, 0)));
+    add('weapon', 'metal', hang(new THREE.ExtrudeGeometry(blade, { depth: 0.007, bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 1 }).translate(0, 0, -0.0035)));
   },
 
   cloths: [

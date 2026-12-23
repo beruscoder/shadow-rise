@@ -4,7 +4,12 @@ import { settings } from './settings.js';
 import { createArena, createMaterials, fitSky, glow } from './look.js';
 import { createPower } from './power.js';
 import { createStandin } from './standin.js';
+import { archer } from '../characters/archer.js';
+import { jaguar } from '../characters/jaguar.js';
 import { king } from '../characters/king.js';
+import { mirror } from '../characters/mirror.js';
+import { samurai } from '../characters/samurai.js';
+import { spartan } from '../characters/spartan.js';
 import { viking } from '../characters/viking.js';
 import { fileCount, loadMixamo } from './mixamo.js';
 
@@ -106,7 +111,7 @@ function useFighter({ root, moves, joints, tips, update }) {
     return button;
   });
   $('moves').replaceChildren(...makeButtons(moves.filter((move) => !move.group), '123456789'));
-  for (const [name, keys] of [['punches', 'ASDFGH'], ['kicks', 'QWERTYUIO']]) {
+  for (const [name, keys] of [['punches', 'ASDFGH'], ['kicks', 'QWERTYUIO'], ['hits', '']]) {
     groups[name] = moves.filter((move) => move.group === name);
     $(name).prepend(...makeButtons(groups[name], keys));
     $(name).hidden = groups[name].length === 0;
@@ -190,7 +195,7 @@ if (fileCount > 0) {
   if (result.moves?.length) { chosen = result; status = `Your files: ${result.moves.length} animations.`; }
   if (result.problems.length) status += ` Problems: ${result.problems.join('; ')}.`;
 }
-const looks = { king, viking };
+const looks = { king, viking, samurai, archer, spartan, jaguar, mirror };
 const wanted = new URLSearchParams(location.search).get('fighter');
 $('who').value = looks[wanted] ? wanted : 'king';
 $('who').onchange = () => { location.search = `?fighter=${$('who').value}`; };

@@ -1,6 +1,6 @@
 // A whole fight, made of rounds. Like fight.js, this has no drawing, page, clock or keyboard in it.
 // Call stepMatch 60 times for every second.
-import { createFight, stepFight } from './fight.js';
+import { createFight, isFinishing, isWaiting, stepFight } from './fight.js';
 import { tuning } from './tuning.js';
 
 const NOBODY = [undefined, undefined]; // no buttons pressed by either fighter
@@ -10,8 +10,9 @@ const CHALLENGER = 0;
 
 // phase is one of: ready ("Round 1", nobody can move), fight, ended (the round is over), over (the whole fight is over).
 // frame counts how long the phase has lasted. winner is 0 or 1 once the whole fight is over.
-export function createMatch() {
-  return { round: 1, wins: [0, 0], phase: 'ready', frame: 0, timeLeft: tuning.roundSeconds * 60, winner: null, fight: createFight() };
+// styles: the fighting style of each fighter, see STYLES in moves.js.
+export function createMatch(styles) {
+  return { styles, round: 1, wins: [0, 0], phase: 'ready', frame: 0, timeLeft: tuning.roundSeconds * 60, winner: null, fight: createFight(styles) };
 }
 
 const enter = (match, phase) => { match.phase = phase; match.frame = 0; };
@@ -31,7 +32,7 @@ function finishRound(match) {
 
 function nextRound(match) {
   const energy = match.fight.fighters.map((fighter) => fighter.energy); // energy is kept, everything else starts again
-  match.fight = createFight();
+  match.fight = createFight(match.styles);
   match.fight.fighters.forEach((fighter, i) => { fighter.energy = energy[i]; });
   match.round++;
   match.timeLeft = tuning.roundSeconds * 60;
@@ -46,7 +47,7 @@ export function stepMatch(match, inputs) {
   const fighting = match.phase === 'fight';
   stepFight(match.fight, fighting ? inputs : NOBODY);
   if (!fighting) return match;
-  match.timeLeft--;
+  if (!isWaiting(match.fight) && !isFinishing(match.fight)) match.timeLeft--;
   if (match.timeLeft <= 0 && !match.fight.over) match.fight.over = { winner: 1 - CHALLENGER, timeUp: true };
   if (match.fight.over) finishRound(match);
   return match;
