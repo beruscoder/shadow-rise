@@ -1,4 +1,4 @@
-// Presses the buttons for the blue practice fighter. This is for testing only; real enemies come later.
+// Presses the buttons for the practice opponent. This is for testing only; real enemies come later.
 // It uses the same inputs as a player, so it has to follow the same rules.
 export const PRACTICE = ['stands still', 'blocks', 'attacks'];
 

@@ -4,6 +4,8 @@ import { settings } from './settings.js';
 import { createArena, createMaterials, fitSky, glow } from './look.js';
 import { createPower } from './power.js';
 import { createStandin } from './standin.js';
+import { king } from '../characters/king.js';
+import { viking } from '../characters/viking.js';
 import { fileCount, loadMixamo } from './mixamo.js';
 
 const $ = (id) => document.getElementById(id);
@@ -84,7 +86,9 @@ function stepFrame(direction) {
   mixer.update(0);
 }
 
-function useFighter({ root, moves, joints, tips }) {
+let moveCloth = () => {};
+function useFighter({ root, moves, joints, tips, update }) {
+  if (update) moveCloth = update;
   power.follow(joints, tips);
   fighter = root;
   scene.add(root);
@@ -173,7 +177,7 @@ renderer.setAnimationLoop((now) => {
     fighter.rotation.y = facing === 1 ? 0 : Math.PI;
     $('frame').textContent = `Frame ${Math.round(action.time * FPS)} of ${Math.round(current.clip.duration * FPS)}`;
   }
-  if (fighter) power.update(paused ? 0 : delta);
+  if (fighter) { moveCloth(paused ? 0 : delta); power.update(paused ? 0 : delta); }
   turn.update();
   renderer.render(scene, camera);
 });
@@ -186,5 +190,27 @@ if (fileCount > 0) {
   if (result.moves?.length) { chosen = result; status = `Your files: ${result.moves.length} animations.`; }
   if (result.problems.length) status += ` Problems: ${result.problems.join('; ')}.`;
 }
-useFighter(chosen ?? createStandin(materials));
+const looks = { king, viking };
+const wanted = new URLSearchParams(location.search).get('fighter');
+$('who').value = looks[wanted] ? wanted : 'king';
+$('who').onchange = () => { location.search = `?fighter=${$('who').value}`; };
+useFighter(chosen ?? createStandin(materials, looks[$('who').value]));
 $('status').textContent = status;
+
+// Lets tests look at the fighter from the browser. Not used by the page.
+if (import.meta.env.DEV) window.preview = { renderer, scene, camera, turn, get mixer() { return mixer; }, get action() { return action; } };
+if (import.meta.env.DEV) window.preview.sheet = (shots) => { // draws close-ups for checking: [joint, up, distance, angle, height]
+  let page = document.getElementById('sheet');
+  if (!page) { page = document.createElement('canvas'); page.id = 'sheet'; page.width = 840; page.height = 880; page.style.cssText = 'position:fixed;left:0;top:0;z-index:99'; document.body.append(page); }
+  const joints = {}, eye = camera.clone(), { domElement } = renderer, side = Math.min(domElement.width, domElement.height);
+  scene.traverse((o) => { if (o.name) joints[o.name] ??= o; });
+  Object.assign(eye, { aspect: domElement.width / domElement.height, fov: 30, near: 0.02 });
+  shots.forEach(([joint, up, far, angle, high], i) => {
+    const at = new THREE.Vector3().setFromMatrixPosition(joints[joint].matrixWorld);
+    at.y += up;
+    eye.position.set(at.x + Math.sin(angle) * far, at.y + high, at.z + Math.cos(angle) * far);
+    eye.lookAt(at); eye.updateProjectionMatrix();
+    renderer.render(scene, eye);
+    page.getContext('2d').drawImage(domElement, (domElement.width - side) / 2, (domElement.height - side) / 2, side, side, (i % 2) * 420, (i >> 1) * 440, 420, 440);
+  });
+};

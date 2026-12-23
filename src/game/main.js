@@ -1,5 +1,7 @@
 // The game page: reads the keys, runs the fight rules 60 times a second, and draws the result.
 import * as THREE from 'three';
+import { king } from '../characters/king.js';
+import { viking } from '../characters/viking.js';
 import { createArena, createMaterials, fitSky, glow } from '../preview/look.js';
 import { createPower } from '../preview/power.js';
 import { settings } from '../preview/settings.js';
@@ -15,7 +17,8 @@ import { createPractice } from './practice.js';
 const STEP = 1 / 60;
 // The camera never comes so close that the head of a jumping fighter leaves the picture.
 const NEAREST = (tuning.jumpPower ** 2 / (2 * tuning.gravity) + 2.05) / 1.78;
-const ENEMY_CLOTH = 0x2f5fa8; // blue, so you can tell the fighters apart
+const CAST = [king, viking]; // you, then your opponent
+const enemy = CAST[1].name;
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.shadowMap.enabled = true;
@@ -26,11 +29,11 @@ createArena(scene, 1.65); // wide enough for a fighter to fall over at the edge
 const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 60);
 
 const keyboard = createKeyboard();
-const practice = createPractice(); // presses the buttons for the blue fighter
+const practice = createPractice(); // presses the buttons for the opponent
 // Each fighter has their own glow, so the fire lights up only the one who uses it.
 const glows = [0, 1].map(() => ({ ...glow, power: { value: 0 } }));
 glow.colour.value.set(settings.powers.Fire);
-const actors = [settings.clothColour, ENEMY_CLOTH].map((cloth, i) => createActor(createMaterials(cloth, glows[i])));
+const actors = CAST.map((look, i) => createActor(createMaterials(undefined, glows[i]), look));
 scene.add(...actors.map((a) => a.root));
 const effects = createEffects(scene);
 const fire = createPower(scene);
@@ -66,8 +69,8 @@ function news() {
   if (!over.timeUp && frame < 45) return null; // let him fall first
   const title = over.timeUp ? 'Time is up!' : 'K.O.';
   const why = over.timeUp ? 'You had to knock him out. ' : '';
-  if (phase === 'over') return [title, `${why}${match.winner === 0 ? 'You win the fight!' : 'Blue wins the fight.'} Press R to fight again.`];
-  return [title, why + ({ 0: 'You win this round!', 1: 'Blue wins this round.' }[over.winner] ?? 'Both fell: a point each.')];
+  if (phase === 'over') return [title, `${why}${match.winner === 0 ? 'You win the fight!' : `${enemy} wins the fight.`} Press R to fight again.`];
+  return [title, why + ({ 0: 'You win this round!', 1: `${enemy} wins this round.` }[over.winner] ?? 'Both fell: a point each.')];
 }
 const newsBox = document.getElementById('news'), newsTitle = newsBox.querySelector('b'), newsText = newsBox.querySelector('p');
 const timer = document.getElementById('timer');
@@ -87,7 +90,7 @@ function showRound() {
   dots.forEach((row, i) => row.forEach((dot, n) => dot.classList.toggle('won', n < match.wins[i])));
 }
 const practiceText = document.getElementById('practice');
-const showPractice = () => { practiceText.textContent = `Blue ${practice.mode}`; };
+const showPractice = () => { practiceText.textContent = `${enemy} ${practice.mode}`; };
 showPractice();
 
 const bars = [...document.querySelectorAll('.energy')].map((bar) => ({ bar, fill: bar.querySelector('i'), text: bar.querySelector('span') }));

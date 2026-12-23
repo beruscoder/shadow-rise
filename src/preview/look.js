@@ -9,8 +9,8 @@ export const glow = {
   flat: { value: 0 },    // 1 = flat shadow look
 };
 
-function fighterMaterial(colour, glow) {
-  const material = new THREE.MeshStandardMaterial({ color: colour, roughness: 0.62, metalness: 0.05 });
+function fighterMaterial(colour, glow, options) {
+  const material = new THREE.MeshStandardMaterial({ color: colour, roughness: 0.62, metalness: 0.05, ...options });
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
       uPower: glow.power, uGlow: glow.colour, uFlat: glow.flat,
@@ -32,6 +32,9 @@ function fighterMaterial(colour, glow) {
 export const createMaterials = (cloth = settings.clothColour, own = glow) => ({
   body: fighterMaterial(settings.bodyColour, own),
   cloth: fighterMaterial(cloth, own),
+  // For the dressed characters, whose colours are painted on the shape itself.
+  skin: fighterMaterial(0xffffff, own, { vertexColors: true }),
+  clothSide: fighterMaterial(0xffffff, own, { vertexColors: true, side: THREE.DoubleSide, roughness: 0.8 }),
 });
 
 // size 1 fits one fighter; the game uses a bigger arena.

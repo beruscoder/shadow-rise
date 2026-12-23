@@ -11,8 +11,9 @@ const SHAPES = ['idle', 'walk', 'crouch', 'jump', 'blockHigh', 'blockLow', 'fall
 const TURN = 0.14;      // seconds to turn around
 const STRIDE = 1.64;    // metres covered by one full walk cycle, so the feet do not slide
 
-export function createActor(materials) {
-  const { root, moves, joints, tips } = createStandin(materials);
+// look: which character this is, such as king or viking from src/characters.
+export function createActor(materials, look) {
+  const { root, moves, joints, tips, update: moveCloth } = createStandin(materials, look);
   const mixer = new THREE.AnimationMixer(root);
   const actions = Object.fromEntries(SHAPES.map((name) => {
     const action = mixer.clipAction(moves.find((m) => m.name === name).clip).play();
@@ -77,6 +78,7 @@ export function createActor(materials) {
     }
     for (const name in weights) actions[name].setEffectiveWeight(weights[name] / (total || 1));
     mixer.update(0);
+    moveCloth(delta);
   }
   return { root, joints, tips, draw, forget: () => { lastX = angle = null; } };
 }

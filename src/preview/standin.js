@@ -3,6 +3,7 @@
 // F = front limb, B = back limb. twist turns the shoulders: negative brings the back shoulder forward.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { dressFighter } from '../characters/body.js';
 import { KICKS, makeKickClip } from './kicks.js';
 import { PUNCHES, makePunchClip } from './punches.js';
 
@@ -265,7 +266,8 @@ function makeClip(name, { keys, float }) {
   ]);
 }
 
-export function createStandin(materials) {
+// look: a character from src/characters, or nothing for the plain practice body.
+export function createStandin(materials, look) {
   const joints = {};
   const root = new THREE.Group();
   for (const j of JOINTS) {
@@ -274,9 +276,13 @@ export function createStandin(materials) {
     joints[j].position.set(...OFFSET[j]);
     (joints[PARENT[j]] ?? root).add(joints[j]);
   }
-  buildBody(joints, materials);
-  Object.values(joints).forEach(joinPieces);
-  root.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+  let update = () => {}; // moves the loose cloth; call it after the pose has changed
+  if (look) ({ update } = dressFighter(root, joints, look, materials));
+  else {
+    buildBody(joints, materials);
+    Object.values(joints).forEach(joinPieces);
+    root.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+  }
 
   // Markers on the fists and toes, so power mode knows where to draw trails.
   const tip = (joint, x, y) => { const mark = new THREE.Object3D(); mark.position.set(x, y, 0); joints[joint].add(mark); return mark; };
@@ -286,5 +292,5 @@ export function createStandin(materials) {
   const rig = { GUARD, OFFSET, THIGH, SHIN, UPPER, FORE, FOOT, GROUND: { hipHeight: -lowestPoint(turnsFor(GUARD)), ankle: 0.065 } };
   for (const punch of PUNCHES) moves.push({ name: punch.name, group: 'punches', level: 'Punch', loop: false, clip: makePunchClip(punch, rig) });
   for (const kick of KICKS) moves.push({ name: kick.name, group: 'kicks', level: kick.level, loop: false, clip: makeKickClip(kick, rig) });
-  return { root, moves, tips, joints: Object.values(joints) };
+  return { root, moves, tips, update, joints: Object.values(joints) };
 }
